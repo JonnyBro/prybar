@@ -96,6 +96,13 @@ impl SettingsView {
 	}
 
 	fn desktop_buttons(&self, cx: &mut Context<Self>) -> AnyElement {
+		if !crate::desktop::AVAILABLE {
+			return div()
+				.text_sm()
+				.text_color(cx.theme().muted_foreground)
+				.child(t!("set.desktop_debug").into_owned())
+				.into_any_element();
+		}
 		let installed = crate::desktop::is_installed();
 		let run = |install: bool| {
 			move |_: &mut Self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>| {

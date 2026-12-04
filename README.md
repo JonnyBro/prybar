@@ -9,6 +9,8 @@ Native Linux tool for Source engine modding, inspired by [Crowbar](https://githu
 
 Unpack `prybar-vX.Y.Z-linux-x86_64.tar.gz` (or `-linux-aarch64` on ARM) from the releases page into a folder you own, such as `~/Apps/prybar`. Settings > Application > Add to Menu adds Prybar to the application menu and opens `.qc`, `.mdl`, `.vpk` and `.gma` files from the file manager in Prybar.
 
+Put an empty `portable.txt` next to the binary to keep settings, logs and caches in `prybar-data` beside it instead of `~/.config`, `~/.local/share` and `~/.cache`. Debug builds always work this way and never change the application menu.
+
 Prybar checks GitHub for updates at start (this can be turned off in the settings).\
 If an update is available, the sidebar shows a button that downloads the release, verifies its checksum and replaces the binary.
 

@@ -29,8 +29,10 @@ pub fn release() {
 	}
 }
 
+/// A portable copy gets its own socket, or its files would go to an installed Prybar's window.
 fn socket_path(paths: &AppPaths) -> PathBuf {
 	std::env::var_os("XDG_RUNTIME_DIR")
+		.filter(|_| !paths.is_portable())
 		.map(PathBuf::from)
 		.filter(|dir| dir.is_dir())
 		.unwrap_or_else(|| paths.cache_dir().to_path_buf())

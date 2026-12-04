@@ -845,6 +845,9 @@ set.desktop_remove:
 set.desktop_hint:
   en: "Adds Prybar and its icon to the application menu so the file manager opens .qc, .mdl, .vpk and .gma files in it."
   ru: "Добавляет Prybar с иконкой в меню приложений, чтобы файловый менеджер открывал в нём файлы .qc, .mdl, .vpk и .gma."
+set.desktop_debug:
+  en: "Debug builds do not change the application menu."
+  ru: "Отладочная сборка не меняет меню приложений."
 set.desktop_added:
   en: "Prybar is in the application menu."
   ru: "Prybar добавлен в меню приложений."

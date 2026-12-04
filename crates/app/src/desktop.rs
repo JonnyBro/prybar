@@ -6,6 +6,9 @@ const DESKTOP: &str = include_str!("../assets/desktop/prybar.desktop");
 const ICON: &str = include_str!("../assets/desktop/prybar.svg");
 const MIME: &str = include_str!("../assets/desktop/prybar-mime.xml");
 
+/// Debug builds leave the menu entry of the installed Prybar alone.
+pub const AVAILABLE: bool = !cfg!(debug_assertions);
+
 struct Files {
 	applications: PathBuf,
 	desktop: PathBuf,
@@ -15,6 +18,9 @@ struct Files {
 }
 
 fn files() -> Option<Files> {
+	if !AVAILABLE {
+		return None;
+	}
 	let data = directories::BaseDirs::new()?.data_dir().to_path_buf();
 	let applications = data.join("applications");
 	let mime_root = data.join("mime");

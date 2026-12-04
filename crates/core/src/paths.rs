@@ -9,15 +9,27 @@ pub struct AppPaths {
 	config_dir: PathBuf,
 	data_dir: PathBuf,
 	cache_dir: PathBuf,
+	portable: bool,
 }
 
+/// Next to the binary, this file keeps settings, logs and caches in `prybar-data` beside it.
+pub const PORTABLE_MARK: &str = "portable.txt";
+
 impl AppPaths {
+	/// Debug builds are always portable, so they never mix with an installed Prybar.
 	pub fn detect() -> Result<Self> {
+		if let Some(root) = portable_root() {
+			return Ok(Self {
+				portable: true,
+				..Self::under(root)
+			});
+		}
 		let dirs = ProjectDirs::from("", "", "prybar").ok_or(Error::NoPlatformDirs)?;
 		Ok(Self {
 			config_dir: dirs.config_dir().to_path_buf(),
 			data_dir: dirs.data_dir().to_path_buf(),
 			cache_dir: dirs.cache_dir().to_path_buf(),
+			portable: false,
 		})
 	}
 
@@ -28,7 +40,12 @@ impl AppPaths {
 			config_dir: root.join("config"),
 			data_dir: root.join("data"),
 			cache_dir: root.join("cache"),
+			portable: false,
 		}
+	}
+
+	pub fn is_portable(&self) -> bool {
+		self.portable
 	}
 
 	pub fn ensure_exist(&self) -> Result<()> {
@@ -67,6 +84,14 @@ impl AppPaths {
 	pub fn ui_state_file(&self) -> PathBuf {
 		self.config_dir.join("ui.json")
 	}
+}
+
+fn portable_root() -> Option<PathBuf> {
+	let dir = crate::app_update::current_exe()
+		.ok()?
+		.parent()?
+		.to_path_buf();
+	(cfg!(debug_assertions) || dir.join(PORTABLE_MARK).is_file()).then(|| dir.join("prybar-data"))
 }
 
 /// Drops `.`, resolves `..` and trailing slashes without touching the disk.
