@@ -48,8 +48,8 @@ common.refresh:
   en: "Refresh"
   ru: "Обновить"
 game.loading:
-  en: "Looking for games…"
-  ru: "Поиск игр…"
+  en: "Looking for games..."
+  ru: "Поиск игр..."
 game.none:
   en: "No game is selected."
   ru: "Игра не выбрана."
@@ -698,6 +698,9 @@ tasks.copy:
 tasks.count:
   en: "%{n} task(s)"
   ru: "Задач: %{n}"
+tasks.failed:
+  en: "%{n} failed"
+  ru: "С ошибкой: %{n}"
 tasks.follow:
   en: "Keep scrolling to the end"
   ru: "Прокручивать к концу"
@@ -722,6 +725,9 @@ tasks.state_failed:
 tasks.state_running:
   en: "running"
   ru: "выполняется"
+tasks.toggle:
+  en: "Show or hide tasks"
+  ru: "Показать или скрыть задачи"
 tasks.title:
   en: "Tasks"
   ru: "Задачи"

@@ -6,6 +6,7 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{Editor, EditorState};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::shell::panel;
 
 /// The highlighter for a file, by its extension; plain text for the rest.
 pub fn language_for(path: &str) -> &'static str {
@@ -36,7 +37,11 @@ pub fn viewer(
 }
 
 pub fn editor_element(state: &Entity<EditorState>) -> Editor {
-	Editor::new(state).readonly(true).bordered(false).h_full()
+	Editor::new(state)
+		.readonly(true)
+		.bordered(false)
+		.appearance(false)
+		.h_full()
 }
 
 pub struct TextWindow {
@@ -75,8 +80,9 @@ impl Render for TextWindow {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		div()
 			.size_full()
-			.bg(cx.theme().background)
+			.p_2()
+			.bg(cx.theme().sidebar)
 			.text_color(cx.theme().foreground)
-			.child(editor_element(&self.editor))
+			.child(panel(cx).size_full().child(editor_element(&self.editor)))
 	}
 }

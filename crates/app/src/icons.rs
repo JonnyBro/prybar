@@ -17,7 +17,6 @@ icon_assets!(
 		Package,
 		PackageOpen,
 		RefreshCw,
-		Trash,
 		Wrench
 	]
 );
@@ -61,7 +60,6 @@ pub enum AppIcon {
 	Tasks,
 	Settings,
 	Tools,
-	Trash,
 }
 
 impl AppIcon {
@@ -78,7 +76,6 @@ impl AppIcon {
 			Self::Tasks => IconName::ListTodo,
 			Self::Settings => IconName::Settings,
 			Self::Tools => IconName::Wrench,
-			Self::Trash => IconName::Trash,
 		}
 	}
 }
