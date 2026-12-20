@@ -19,8 +19,8 @@ use crate::icons::AppIcon;
 use crate::model::{EngineEvent, Model};
 use crate::widgets::{self, bottom_bar, browse_button, intro, path_row, warning};
 
-use super::columns::{framed, framed_text};
-use super::workshop_table::{self, WorkshopTable};
+use super::columns::{PREVIEW_ROW_HEIGHT, framed, framed_text};
+use super::workshop_table::WorkshopTable;
 
 pub struct WorkshopView {
 	model: Entity<Model>,
@@ -238,7 +238,7 @@ impl Render for WorkshopView {
 		let list = if count == 0 {
 			framed_text(t!("ws.empty").into_owned(), cx)
 		} else {
-			framed(&self.table, workshop_table::ROW_HEIGHT, cx)
+			framed(&self.table, PREVIEW_ROW_HEIGHT, cx)
 		};
 
 		let content_browse = Button::new("ws-content-browse")

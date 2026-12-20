@@ -13,7 +13,7 @@ use jonny_rust_ui::theme::Mono;
 use prybar_core::engine::TaskState;
 use rust_i18n::t;
 
-use super::columns::{Remembered, SavedWidths};
+use super::columns::{Remembered, SavedWidths, centered};
 use crate::model::Model;
 
 const CHECK: usize = 0;
@@ -151,6 +151,41 @@ impl Remembered for CompileTable {
 	}
 }
 
+impl CompileTable {
+	fn cell(&self, row_ix: usize, col_ix: usize, cx: &mut Context<TableState<Self>>) -> AnyElement {
+		let Some(file) = self.file(row_ix).cloned() else {
+			return div().into_any_element();
+		};
+		match col_ix {
+			CHECK => {
+				let checked = self.checked.contains(&file);
+				Checkbox::new(("qc-check", row_ix))
+					.checked(checked)
+					.on_click(cx.listener(move |table, checked: &bool, _, cx| {
+						let checked_files = &mut table.delegate_mut().checked;
+						if *checked {
+							checked_files.insert(file.clone());
+						} else {
+							checked_files.remove(&file);
+						}
+						cx.stop_propagation();
+						cx.notify();
+					}))
+					.into_any_element()
+			}
+			FILE => div()
+				.truncate()
+				.mono(cx)
+				.text_sm()
+				.child(file.display().to_string())
+				.into_any_element(),
+			_ => div()
+				.children(status_badge(self.status(&file, cx)))
+				.into_any_element(),
+		}
+	}
+}
+
 impl TableDelegate for CompileTable {
 	fn columns_count(&self, _: &App) -> usize {
 		3
@@ -224,36 +259,7 @@ impl TableDelegate for CompileTable {
 		_: &mut Window,
 		cx: &mut Context<TableState<Self>>,
 	) -> impl IntoElement {
-		let Some(file) = self.file(row_ix).cloned() else {
-			return div().into_any_element();
-		};
-		match col_ix {
-			CHECK => {
-				let checked = self.checked.contains(&file);
-				Checkbox::new(("qc-check", row_ix))
-					.checked(checked)
-					.on_click(cx.listener(move |table, checked: &bool, _, cx| {
-						let checked_files = &mut table.delegate_mut().checked;
-						if *checked {
-							checked_files.insert(file.clone());
-						} else {
-							checked_files.remove(&file);
-						}
-						cx.stop_propagation();
-						cx.notify();
-					}))
-					.into_any_element()
-			}
-			FILE => div()
-				.truncate()
-				.mono(cx)
-				.text_sm()
-				.child(file.display().to_string())
-				.into_any_element(),
-			_ => div()
-				.children(status_badge(self.status(&file, cx)))
-				.into_any_element(),
-		}
+		centered(self.cell(row_ix, col_ix, cx))
 	}
 
 	fn cell_text(&self, row_ix: usize, col_ix: usize, cx: &App) -> String {

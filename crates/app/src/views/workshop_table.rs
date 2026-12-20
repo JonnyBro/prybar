@@ -13,11 +13,8 @@ use prybar_core::publisher::WorkshopItem;
 use prybar_core::workshop::ItemDetails;
 use rust_i18n::t;
 
-use super::columns::{Remembered, SavedWidths};
+use super::columns::{PREVIEW_WIDTH, Remembered, SavedWidths, centered, preview};
 use crate::widgets::{format_date, format_size, missing_last};
-
-pub const ROW_HEIGHT: f32 = 36.;
-const PREVIEW_SIZE: f32 = 28.;
 
 const PREVIEW: usize = 0;
 const TITLE: usize = 1;
@@ -127,6 +124,41 @@ impl Remembered for WorkshopTable {
 	}
 }
 
+impl WorkshopTable {
+	fn cell(&self, row_ix: usize, col_ix: usize, cx: &mut Context<TableState<Self>>) -> AnyElement {
+		let theme = cx.theme();
+		let Some(row) = self.rows.get(row_ix) else {
+			return div().into_any_element();
+		};
+		let muted = theme.muted_foreground;
+		match col_ix {
+			PREVIEW => preview(self.previews.get(&row.item.id), cx),
+			TITLE => div()
+				.truncate()
+				.child(row.item.title.clone())
+				.into_any_element(),
+			ID => div()
+				.mono(cx)
+				.text_sm()
+				.text_color(muted)
+				.child(row.item.id.to_string())
+				.into_any_element(),
+			SIZE => div()
+				.w_full()
+				.text_right()
+				.whitespace_nowrap()
+				.child(row.size().map_or_else(|| "-".to_owned(), format_size))
+				.into_any_element(),
+			_ => div()
+				.text_sm()
+				.text_color(muted)
+				.whitespace_nowrap()
+				.child(row.updated().map(format_date).unwrap_or_default())
+				.into_any_element(),
+		}
+	}
+}
+
 impl TableDelegate for WorkshopTable {
 	fn columns_count(&self, _: &App) -> usize {
 		5
@@ -138,7 +170,9 @@ impl TableDelegate for WorkshopTable {
 
 	fn column(&self, col_ix: usize, _: &App) -> Column {
 		let column = match col_ix {
-			PREVIEW => Column::new("preview", "").width(px(48.)).resizable(false),
+			PREVIEW => Column::new("preview", "")
+				.width(px(PREVIEW_WIDTH))
+				.resizable(false),
 			TITLE => Column::new("title", t!("ws.col_title"))
 				.width(px(420.))
 				.min_width(px(120.))
@@ -176,46 +210,7 @@ impl TableDelegate for WorkshopTable {
 		_: &mut Window,
 		cx: &mut Context<TableState<Self>>,
 	) -> impl IntoElement {
-		let theme = cx.theme();
-		let Some(row) = self.rows.get(row_ix) else {
-			return div().into_any_element();
-		};
-		let muted = theme.muted_foreground;
-		match col_ix {
-			PREVIEW => match self.previews.get(&row.item.id) {
-				Some(image) => img(image.clone())
-					.size(px(PREVIEW_SIZE))
-					.rounded(theme.radius)
-					.into_any_element(),
-				None => div()
-					.size(px(PREVIEW_SIZE))
-					.rounded(theme.radius)
-					.bg(theme.muted)
-					.into_any_element(),
-			},
-			TITLE => div()
-				.truncate()
-				.child(row.item.title.clone())
-				.into_any_element(),
-			ID => div()
-				.mono(cx)
-				.text_sm()
-				.text_color(muted)
-				.child(row.item.id.to_string())
-				.into_any_element(),
-			SIZE => div()
-				.w_full()
-				.text_right()
-				.whitespace_nowrap()
-				.child(row.size().map_or_else(|| "-".to_owned(), format_size))
-				.into_any_element(),
-			_ => div()
-				.text_sm()
-				.text_color(muted)
-				.whitespace_nowrap()
-				.child(row.updated().map(format_date).unwrap_or_default())
-				.into_any_element(),
-		}
+		centered(self.cell(row_ix, col_ix, cx))
 	}
 
 	fn cell_text(&self, row_ix: usize, col_ix: usize, _: &App) -> String {

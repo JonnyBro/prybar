@@ -13,11 +13,8 @@ use jonny_rust_ui::theme::Mono;
 use prybar_core::engine::FoundItem;
 use rust_i18n::t;
 
-use super::columns::{Remembered, SavedWidths};
+use super::columns::{PREVIEW_WIDTH, Remembered, SavedWidths, centered, preview};
 use crate::widgets::{format_date, format_size, missing_last};
-
-pub const ROW_HEIGHT: f32 = 36.;
-const PREVIEW_SIZE: f32 = 28.;
 
 const PREVIEW: usize = 0;
 const TITLE: usize = 1;
@@ -140,61 +137,8 @@ impl Remembered for DownloadTable {
 	}
 }
 
-impl TableDelegate for DownloadTable {
-	fn columns_count(&self, _: &App) -> usize {
-		7
-	}
-
-	fn rows_count(&self, _: &App) -> usize {
-		self.order.len()
-	}
-
-	fn column(&self, col_ix: usize, _: &App) -> Column {
-		let column = match col_ix {
-			PREVIEW => Column::new("preview", "").width(px(48.)).resizable(false),
-			TITLE => Column::new("title", t!("dl.col_title"))
-				.width(px(380.))
-				.min_width(px(120.))
-				.sortable(),
-			SIZE => Column::new("size", t!("dl.col_size"))
-				.width(px(100.))
-				.text_right()
-				.sortable(),
-			UPDATED => Column::new("updated", t!("dl.col_updated"))
-				.width(px(110.))
-				.sortable(),
-			SOURCE => Column::new("source", t!("dl.col_source"))
-				.width(px(220.))
-				.sortable(),
-			COLLECTION => Column::new("collection", t!("dl.col_collection"))
-				.width(px(130.))
-				.sortable(),
-			_ => Column::new("id", t!("dl.col_id"))
-				.width(px(120.))
-				.sortable(),
-		};
-		self.widths.apply(col_ix, column)
-	}
-
-	fn perform_sort(
-		&mut self,
-		col_ix: usize,
-		sort: ColumnSort,
-		_: &mut Window,
-		cx: &mut Context<TableState<Self>>,
-	) {
-		self.sort = Some((col_ix, sort));
-		self.apply_sort();
-		cx.notify();
-	}
-
-	fn render_td(
-		&mut self,
-		row_ix: usize,
-		col_ix: usize,
-		_: &mut Window,
-		cx: &mut Context<TableState<Self>>,
-	) -> impl IntoElement {
+impl DownloadTable {
+	fn cell(&self, row_ix: usize, col_ix: usize, cx: &mut Context<TableState<Self>>) -> AnyElement {
 		let theme = cx.theme().clone();
 		let Some(row) = self.row(row_ix) else {
 			return div().into_any_element();
@@ -202,17 +146,7 @@ impl TableDelegate for DownloadTable {
 		let details = &row.found.details;
 		let muted = theme.muted_foreground;
 		match col_ix {
-			PREVIEW => match self.previews.get(&details.id) {
-				Some(image) => img(image.clone())
-					.size(px(PREVIEW_SIZE))
-					.rounded(theme.radius)
-					.into_any_element(),
-				None => div()
-					.size(px(PREVIEW_SIZE))
-					.rounded(theme.radius)
-					.bg(theme.muted)
-					.into_any_element(),
-			},
+			PREVIEW => preview(self.previews.get(&details.id), cx),
 			TITLE => match &details.error {
 				Some(error) => div()
 					.truncate()
@@ -266,6 +200,67 @@ impl TableDelegate for DownloadTable {
 				.into_any_element(),
 			_ => div().into_any_element(),
 		}
+	}
+}
+
+impl TableDelegate for DownloadTable {
+	fn columns_count(&self, _: &App) -> usize {
+		7
+	}
+
+	fn rows_count(&self, _: &App) -> usize {
+		self.order.len()
+	}
+
+	fn column(&self, col_ix: usize, _: &App) -> Column {
+		let column = match col_ix {
+			PREVIEW => Column::new("preview", "")
+				.width(px(PREVIEW_WIDTH))
+				.resizable(false),
+			TITLE => Column::new("title", t!("dl.col_title"))
+				.width(px(380.))
+				.min_width(px(120.))
+				.sortable(),
+			SIZE => Column::new("size", t!("dl.col_size"))
+				.width(px(100.))
+				.text_right()
+				.sortable(),
+			UPDATED => Column::new("updated", t!("dl.col_updated"))
+				.width(px(110.))
+				.sortable(),
+			SOURCE => Column::new("source", t!("dl.col_source"))
+				.width(px(220.))
+				.sortable(),
+			COLLECTION => Column::new("collection", t!("dl.col_collection"))
+				.width(px(130.))
+				.sortable(),
+			_ => Column::new("id", t!("dl.col_id"))
+				.width(px(120.))
+				.sortable(),
+		};
+		self.widths.apply(col_ix, column)
+	}
+
+	fn perform_sort(
+		&mut self,
+		col_ix: usize,
+		sort: ColumnSort,
+		_: &mut Window,
+		cx: &mut Context<TableState<Self>>,
+	) {
+		self.sort = Some((col_ix, sort));
+		self.apply_sort();
+		cx.notify();
+	}
+
+	fn render_td(
+		&mut self,
+		row_ix: usize,
+		col_ix: usize,
+		_: &mut Window,
+		cx: &mut Context<TableState<Self>>,
+	) -> impl IntoElement {
+		centered(self.cell(row_ix, col_ix, cx))
 	}
 
 	fn cell_text(&self, row_ix: usize, col_ix: usize, _: &App) -> String {

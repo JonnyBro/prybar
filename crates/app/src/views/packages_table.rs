@@ -13,7 +13,7 @@ use prybar_core::package::Package;
 use prybar_core::vfs::{Found, MountKind, Source};
 use rust_i18n::t;
 
-use super::columns::{Remembered, SavedWidths};
+use super::columns::{Remembered, SavedWidths, centered};
 use crate::widgets::{file_name, format_size};
 
 const CHECK: usize = 0;
@@ -296,87 +296,8 @@ impl Remembered for EntriesTable {
 	}
 }
 
-impl TableDelegate for EntriesTable {
-	fn columns_count(&self, _: &App) -> usize {
-		3
-	}
-
-	fn rows_count(&self, _: &App) -> usize {
-		self.rows.len()
-	}
-
-	fn column(&self, col_ix: usize, _: &App) -> Column {
-		let column = match col_ix {
-			CHECK => Column::new("check", "").width(px(40.)).resizable(false),
-			PATH => Column::new("path", t!("packages.col_path"))
-				.width(px(620.))
-				.min_width(px(160.))
-				.sortable(),
-			_ => Column::new("size", t!("packages.col_size"))
-				.width(px(100.))
-				.text_right()
-				.sortable(),
-		};
-		self.widths.apply(col_ix, column)
-	}
-
-	fn perform_sort(
-		&mut self,
-		col_ix: usize,
-		sort: ColumnSort,
-		_: &mut Window,
-		cx: &mut Context<TableState<Self>>,
-	) {
-		self.sort = Some((col_ix, sort));
-		self.rebuild_rows();
-		cx.notify();
-	}
-
-	fn render_th(
-		&mut self,
-		col_ix: usize,
-		_: &mut Window,
-		cx: &mut Context<TableState<Self>>,
-	) -> impl IntoElement {
-		if col_ix != CHECK {
-			return div()
-				.w_full()
-				.child(self.column(col_ix, cx).name)
-				.into_any_element();
-		}
-		let files = if self.nodes.is_empty() {
-			Vec::new()
-		} else {
-			self.files_under(0)
-		};
-		let all = !files.is_empty() && files.iter().all(|i| self.checked.contains(i));
-		h_flex()
-			.child(
-				Checkbox::new("entry-check-all")
-					.checked(all)
-					.on_click(cx.listener(move |table, checked: &bool, _, cx| {
-						let checked_entries = &mut table.delegate_mut().checked;
-						if *checked {
-							checked_entries.extend(files.iter().copied());
-						} else {
-							for file in &files {
-								checked_entries.remove(file);
-							}
-						}
-						cx.stop_propagation();
-						cx.notify();
-					})),
-			)
-			.into_any_element()
-	}
-
-	fn render_td(
-		&mut self,
-		row_ix: usize,
-		col_ix: usize,
-		_: &mut Window,
-		cx: &mut Context<TableState<Self>>,
-	) -> impl IntoElement {
+impl EntriesTable {
+	fn cell(&self, row_ix: usize, col_ix: usize, cx: &mut Context<TableState<Self>>) -> AnyElement {
 		let Some(row) = self.rows.get(row_ix).copied() else {
 			return div().into_any_element();
 		};
@@ -462,6 +383,91 @@ impl TableDelegate for EntriesTable {
 				.child(format_size(node.size))
 				.into_any_element(),
 		}
+	}
+}
+
+impl TableDelegate for EntriesTable {
+	fn columns_count(&self, _: &App) -> usize {
+		3
+	}
+
+	fn rows_count(&self, _: &App) -> usize {
+		self.rows.len()
+	}
+
+	fn column(&self, col_ix: usize, _: &App) -> Column {
+		let column = match col_ix {
+			CHECK => Column::new("check", "").width(px(40.)).resizable(false),
+			PATH => Column::new("path", t!("packages.col_path"))
+				.width(px(620.))
+				.min_width(px(160.))
+				.sortable(),
+			_ => Column::new("size", t!("packages.col_size"))
+				.width(px(100.))
+				.text_right()
+				.sortable(),
+		};
+		self.widths.apply(col_ix, column)
+	}
+
+	fn perform_sort(
+		&mut self,
+		col_ix: usize,
+		sort: ColumnSort,
+		_: &mut Window,
+		cx: &mut Context<TableState<Self>>,
+	) {
+		self.sort = Some((col_ix, sort));
+		self.rebuild_rows();
+		cx.notify();
+	}
+
+	fn render_th(
+		&mut self,
+		col_ix: usize,
+		_: &mut Window,
+		cx: &mut Context<TableState<Self>>,
+	) -> impl IntoElement {
+		if col_ix != CHECK {
+			return div()
+				.w_full()
+				.child(self.column(col_ix, cx).name)
+				.into_any_element();
+		}
+		let files = if self.nodes.is_empty() {
+			Vec::new()
+		} else {
+			self.files_under(0)
+		};
+		let all = !files.is_empty() && files.iter().all(|i| self.checked.contains(i));
+		h_flex()
+			.child(
+				Checkbox::new("entry-check-all")
+					.checked(all)
+					.on_click(cx.listener(move |table, checked: &bool, _, cx| {
+						let checked_entries = &mut table.delegate_mut().checked;
+						if *checked {
+							checked_entries.extend(files.iter().copied());
+						} else {
+							for file in &files {
+								checked_entries.remove(file);
+							}
+						}
+						cx.stop_propagation();
+						cx.notify();
+					})),
+			)
+			.into_any_element()
+	}
+
+	fn render_td(
+		&mut self,
+		row_ix: usize,
+		col_ix: usize,
+		_: &mut Window,
+		cx: &mut Context<TableState<Self>>,
+	) -> impl IntoElement {
+		centered(self.cell(row_ix, col_ix, cx))
 	}
 
 	fn cell_text(&self, row_ix: usize, col_ix: usize, _: &App) -> String {
@@ -552,6 +558,45 @@ impl Remembered for ResultsTable {
 	}
 }
 
+impl ResultsTable {
+	fn cell(&self, row_ix: usize, col_ix: usize, cx: &mut Context<TableState<Self>>) -> AnyElement {
+		let Some(found) = self.get(row_ix) else {
+			return div().into_any_element();
+		};
+		let theme = cx.theme();
+		let muted = theme.muted_foreground;
+		let right = |text: String, color: Hsla| {
+			div()
+				.w_full()
+				.text_right()
+				.text_sm()
+				.text_color(color)
+				.whitespace_nowrap()
+				.child(text)
+				.into_any_element()
+		};
+		match col_ix {
+			R_PATH => div()
+				.truncate()
+				.mono(cx)
+				.text_sm()
+				.child(found.path.clone())
+				.into_any_element(),
+			R_SOURCE => div()
+				.truncate()
+				.text_sm()
+				.text_color(muted)
+				.child(source_label(&found.sources[0]))
+				.into_any_element(),
+			R_SHADOWED => match found.sources.len() - 1 {
+				0 => right(String::new(), muted),
+				n => right(n.to_string(), theme.warning),
+			},
+			_ => right(format_size(found.sources[0].size), muted),
+		}
+	}
+}
+
 impl TableDelegate for ResultsTable {
 	fn columns_count(&self, _: &App) -> usize {
 		4
@@ -601,40 +646,7 @@ impl TableDelegate for ResultsTable {
 		_: &mut Window,
 		cx: &mut Context<TableState<Self>>,
 	) -> impl IntoElement {
-		let Some(found) = self.get(row_ix) else {
-			return div().into_any_element();
-		};
-		let theme = cx.theme();
-		let muted = theme.muted_foreground;
-		let right = |text: String, color: Hsla| {
-			div()
-				.w_full()
-				.text_right()
-				.text_sm()
-				.text_color(color)
-				.whitespace_nowrap()
-				.child(text)
-				.into_any_element()
-		};
-		match col_ix {
-			R_PATH => div()
-				.truncate()
-				.mono(cx)
-				.text_sm()
-				.child(found.path.clone())
-				.into_any_element(),
-			R_SOURCE => div()
-				.truncate()
-				.text_sm()
-				.text_color(muted)
-				.child(source_label(&found.sources[0]))
-				.into_any_element(),
-			R_SHADOWED => match found.sources.len() - 1 {
-				0 => right(String::new(), muted),
-				n => right(n.to_string(), theme.warning),
-			},
-			_ => right(format_size(found.sources[0].size), muted),
-		}
+		centered(self.cell(row_ix, col_ix, cx))
 	}
 
 	fn cell_text(&self, row_ix: usize, col_ix: usize, _: &App) -> String {

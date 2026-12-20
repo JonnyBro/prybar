@@ -23,8 +23,8 @@ use crate::icons::AppIcon;
 use crate::model::{EngineEvent, Model};
 use crate::widgets::{self, bottom_bar, browse_button, hint, intro, path_row};
 
-use super::columns::{framed, framed_text};
-use super::download_table::{self, DownloadTable, Row, Source};
+use super::columns::{PREVIEW_ROW_HEIGHT, framed, framed_text};
+use super::download_table::{DownloadTable, Row, Source};
 
 pub struct DownloadView {
 	model: Entity<Model>,
@@ -230,7 +230,7 @@ impl Render for DownloadView {
 		} else if empty {
 			framed_text(t!("dl.hint").into_owned(), cx)
 		} else {
-			framed(&self.table, download_table::ROW_HEIGHT, cx)
+			framed(&self.table, PREVIEW_ROW_HEIGHT, cx)
 		};
 
 		let options = h_flex()
