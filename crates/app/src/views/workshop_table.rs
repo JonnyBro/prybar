@@ -207,7 +207,7 @@ impl TableDelegate for WorkshopTable {
 				.w_full()
 				.text_right()
 				.whitespace_nowrap()
-				.child(row.size().map_or_else(|| "—".to_owned(), format_size))
+				.child(row.size().map_or_else(|| "-".to_owned(), format_size))
 				.into_any_element(),
 			_ => div()
 				.text_sm()

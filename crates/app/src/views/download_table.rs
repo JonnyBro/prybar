@@ -4,10 +4,11 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::table::{Column, ColumnSort, TableDelegate, TableState};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::badge::{Tone, dot};
 use jonny_rust_ui::theme::Mono;
 use prybar_core::engine::FoundItem;
 use rust_i18n::t;
@@ -113,13 +114,21 @@ impl DownloadTable {
 	}
 }
 
-fn source_look(source: Source, cx: &App) -> (String, Hsla) {
-	let theme = cx.theme();
+fn source_text(source: Source) -> String {
 	match source {
-		Source::Cache => (t!("dl.from_cache").into_owned(), theme.success),
-		Source::Direct => (t!("dl.direct").into_owned(), theme.success),
-		Source::SteamCmd => (t!("dl.steamcmd").into_owned(), theme.foreground),
-		Source::Unavailable => (t!("dl.unavailable").into_owned(), theme.warning),
+		Source::Cache => t!("dl.from_cache"),
+		Source::Direct => t!("dl.direct"),
+		Source::SteamCmd => t!("dl.steamcmd"),
+		Source::Unavailable => t!("dl.unavailable"),
+	}
+	.into_owned()
+}
+
+fn source_tone(source: Source) -> Tone {
+	match source {
+		Source::Cache | Source::Direct => Tone::Success,
+		Source::SteamCmd => Tone::Neutral,
+		Source::Unavailable => Tone::Warning,
 	}
 }
 
@@ -229,12 +238,13 @@ impl TableDelegate for DownloadTable {
 				.child(row.updated().map(format_date).unwrap_or_default())
 				.into_any_element(),
 			SOURCE if details.error.is_none() => {
-				let (text, color) = source_look(row.source, cx);
-				div()
-					.truncate()
-					.text_sm()
-					.text_color(color)
-					.child(text)
+				// The text can be longer than the column, so there is no badge around it.
+				h_flex()
+					.w_full()
+					.min_w_0()
+					.gap_2()
+					.child(dot(source_tone(row.source), cx))
+					.child(div().min_w_0().truncate().child(source_text(row.source)))
 					.into_any_element()
 			}
 			COLLECTION => div()
@@ -258,7 +268,7 @@ impl TableDelegate for DownloadTable {
 		}
 	}
 
-	fn cell_text(&self, row_ix: usize, col_ix: usize, cx: &App) -> String {
+	fn cell_text(&self, row_ix: usize, col_ix: usize, _: &App) -> String {
 		let Some(row) = self.row(row_ix) else {
 			return String::new();
 		};
@@ -270,7 +280,7 @@ impl TableDelegate for DownloadTable {
 				.unwrap_or_else(|| details.title.clone()),
 			SIZE => row.size().map(format_size).unwrap_or_default(),
 			UPDATED => row.updated().map(format_date).unwrap_or_default(),
-			SOURCE => source_look(row.source, cx).0,
+			SOURCE => source_text(row.source),
 			COLLECTION => row
 				.found
 				.collection

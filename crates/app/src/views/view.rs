@@ -9,6 +9,9 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::badge::{Badge, Tone, dot};
+use jonny_rust_ui::page::{PageHeader, toolbar};
+use jonny_rust_ui::table::table_frame;
 use jonny_rust_ui::theme::Mono;
 use prybar_core::engine::{Event, RequestId};
 use prybar_core::inspect::{
@@ -20,7 +23,7 @@ use rust_i18n::t;
 
 use crate::icons::AppIcon;
 use crate::model::{EngineEvent, Model};
-use crate::widgets::{self, browse_button, empty_state, field, page_header, path_row};
+use crate::widgets::{self, browse_button, empty_state, intro, path_row, warning};
 
 enum Report {
 	None,
@@ -167,10 +170,10 @@ impl ViewView {
 	}
 }
 
-/// "package.vpk › models/x.mdl", or the file's path.
+/// "package.vpk > models/x.mdl", or the file's path.
 fn place(source: &Source) -> String {
 	match source.kind {
-		MountKind::Package => format!("{} › {}", source.mount.display(), source.path),
+		MountKind::Package => format!("{} > {}", source.mount.display(), source.path),
 		MountKind::Folder => source.file().display().to_string(),
 	}
 }
@@ -187,15 +190,24 @@ fn section(title: String, cx: &App) -> Div {
 	)
 }
 
-fn item(name: String, state: Option<(String, Hsla)>, detail: Option<String>, cx: &App) -> Div {
+fn found_badge() -> Badge {
+	Badge::new(Tone::Success, t!("view.ok").into_owned())
+}
+
+fn missing_badge(tone: Tone) -> Badge {
+	Badge::new(tone, t!("view.missing").into_owned())
+}
+
+fn item(name: String, state: Badge, detail: Option<String>, cx: &App) -> Div {
 	let theme = cx.theme();
 	v_flex()
-		.py_0p5()
+		.py_1()
+		.gap_0p5()
 		.child(
 			h_flex()
 				.gap_2()
 				.child(div().text_sm().mono(cx).child(name))
-				.children(state.map(|(text, color)| div().text_xs().text_color(color).child(text))),
+				.child(state),
 		)
 		.children(detail.map(|detail| {
 			div()
@@ -224,25 +236,23 @@ fn summary(report: &Inspection, cx: &App) -> Div {
 		facts.push(format!("$surfaceprop {}", m.surface_prop));
 	}
 	let problems = report.problem_count();
-	let (verdict, color) = if problems == 0 {
-		(t!("view.no_problems").into_owned(), theme.success)
-	} else {
-		(
-			t!("view.problems", n = problems).into_owned(),
-			theme.warning,
-		)
+	let (verdict, tone) = match problems {
+		0 => (t!("view.no_problems"), Tone::Success),
+		n => (t!("view.problems", n = n), Tone::Warning),
 	};
 	v_flex()
 		.gap_1()
 		.child(
-			div()
+			h_flex()
+				.gap_2()
 				.font_weight(FontWeight::SEMIBOLD)
-				.text_color(color)
-				.child(verdict),
+				.child(dot(tone, cx))
+				.child(verdict.into_owned()),
 		)
 		.child(
 			div()
 				.text_sm()
+				.mono(cx)
 				.text_color(theme.muted_foreground)
 				.child(place(&report.file)),
 		)
@@ -257,34 +267,30 @@ fn summary(report: &Inspection, cx: &App) -> Div {
 				.text_color(theme.warning)
 				.child(t!("view.game_copy", place = place(copy)).into_owned())
 		}))
-		.child(div().text_sm().child(facts.join(" · ")))
+		.child(div().text_sm().child(facts.join(", ")))
 }
 
 fn companions(report: &Inspection, cx: &App) -> Div {
-	let theme = cx.theme();
 	let rows = report.companions.iter().map(|c| {
-		let (state, detail) = match &c.state {
-			CompanionState::Missing if c.required => ((t!("view.missing"), theme.danger), None),
-			CompanionState::Missing => ((t!("view.optional_none"), theme.muted_foreground), None),
+		let (tone, state, detail) = match &c.state {
+			CompanionState::Missing if c.required => (Tone::Danger, t!("view.missing"), None),
+			CompanionState::Missing => (Tone::Muted, t!("view.optional_none"), None),
 			CompanionState::Found {
 				source,
 				matches: true,
-			} => ((t!("view.ok"), theme.success), Some(place(source))),
+			} => (Tone::Success, t!("view.ok"), Some(place(source))),
 			CompanionState::Found {
 				source,
 				matches: false,
-			} => ((t!("view.checksum"), theme.danger), Some(place(source))),
+			} => (Tone::Danger, t!("view.checksum"), Some(place(source))),
 			CompanionState::Unreadable { source, error } => (
-				(t!("view.unreadable"), theme.danger),
+				Tone::Danger,
+				t!("view.unreadable"),
 				Some(format!("{}: {error}", place(source))),
 			),
 		};
-		item(
-			format!(".{}", c.extension),
-			Some((state.0.into_owned(), state.1)),
-			detail,
-			cx,
-		)
+		let state = Badge::new(tone, state.into_owned());
+		item(format!(".{}", c.extension), state, detail, cx)
 	});
 	section(t!("view.files").into_owned(), cx).children(rows)
 }
@@ -293,21 +299,12 @@ fn includes(report: &Inspection, cx: &App) -> Option<Div> {
 	if report.includes.is_empty() {
 		return None;
 	}
-	let theme = cx.theme();
 	let rows = report.includes.iter().map(|include| {
 		let (state, detail) = match &include.found {
-			Some(found) => (
-				(t!("view.ok"), theme.success),
-				Some(place(&found.sources[0])),
-			),
-			None => ((t!("view.missing"), theme.danger), None),
+			Some(found) => (found_badge(), Some(place(&found.sources[0]))),
+			None => (missing_badge(Tone::Danger), None),
 		};
-		item(
-			include.path.clone(),
-			Some((state.0.into_owned(), state.1)),
-			detail,
-			cx,
-		)
+		item(include.path.clone(), state, detail, cx)
 	});
 	Some(section("$includemodel".into(), cx).children(rows))
 }
@@ -333,16 +330,19 @@ fn materials(report: &Inspection, cx: &App) -> Div {
 
 fn material(m: &MaterialCheck, cx: &App) -> Div {
 	let theme = cx.theme();
-	let (state, color) = match (&m.vmt, m.used) {
-		(_, false) => (t!("view.unused"), theme.muted_foreground),
-		(Some(_), true) if m.problems.is_empty() => (t!("view.ok"), theme.success),
-		(Some(_), true) => (t!("view.has_problems"), theme.warning),
-		(None, true) => (t!("view.missing"), theme.danger),
+	let state = match (&m.vmt, m.used) {
+		(_, false) => Badge::new(Tone::Muted, t!("view.unused").into_owned()).hollow(),
+		(Some(_), true) if m.problems.is_empty() => found_badge(),
+		(Some(_), true) => Badge::new(Tone::Warning, t!("view.has_problems").into_owned()),
+		(None, true) => missing_badge(Tone::Danger),
 	};
 	let detail = match &m.vmt {
 		Some(found) => {
-			let shader = m.shader.clone().unwrap_or_default();
-			Some(format!("{shader} · {}", place(&found.sources[0])))
+			let place = place(&found.sources[0]);
+			Some(match &m.shader {
+				Some(shader) => format!("{shader}, {place}"),
+				None => place,
+			})
 		}
 		None => Some(t!("view.tried", paths = m.tried.join(", ")).into_owned()),
 	};
@@ -368,28 +368,16 @@ fn material(m: &MaterialCheck, cx: &App) -> Div {
 	});
 	let textures = m.textures.iter().map(|texture| {
 		let (state, detail) = match &texture.found {
-			Some(found) => ((t!("view.ok"), theme.success), place(&found.sources[0])),
-			None if m.used => ((t!("view.missing"), theme.danger), texture.path.clone()),
-			None => (
-				(t!("view.missing"), theme.muted_foreground),
-				texture.path.clone(),
-			),
+			Some(found) => (found_badge(), place(&found.sources[0])),
+			None if m.used => (missing_badge(Tone::Danger), texture.path.clone()),
+			None => (missing_badge(Tone::Muted), texture.path.clone()),
 		};
-		item(
-			format!("{} {}", texture.param, texture.name),
-			Some((state.0.into_owned(), state.1)),
-			Some(detail),
-			cx,
-		)
+		let name = format!("{} {}", texture.param, texture.name);
+		item(name, state, Some(detail), cx)
 	});
 	v_flex()
 		.pt_1()
-		.child(item(
-			m.name.clone(),
-			Some((state.into_owned(), color)),
-			detail,
-			cx,
-		))
+		.child(item(m.name.clone(), state, detail, cx))
 		.child(
 			v_flex()
 				.pl_5()
@@ -448,7 +436,7 @@ fn structure(report: &Inspection, cx: &App) -> Div {
 	}
 	let names = |list: Vec<&str>| {
 		if list.is_empty() {
-			"—".to_owned()
+			"-".to_owned()
 		} else {
 			list.join(", ")
 		}
@@ -481,34 +469,25 @@ impl Render for ViewView {
 		let mdl = self.mdl.clone();
 		v_flex()
 			.size_full()
-			.p_5()
-			.gap_4()
-			.child(page_header(
-				t!("page.view").into_owned(),
-				Some(t!("view.subtitle").into_owned()),
-				cx,
-			))
+			.child(PageHeader::new(t!("page.view").into_owned()))
+			.child(intro(t!("view.subtitle"), cx))
 			.when_some(game_name.filter(|_| !has_hlmv), |this, name| {
-				this.child(
-					div()
-						.text_sm()
-						.text_color(cx.theme().warning)
-						.child(t!("view.no_hlmv", name = name).into_owned()),
-				)
+				this.child(warning(t!("view.no_hlmv", name = name), cx))
 			})
-			.child(field(
-				t!("view.mdl").into_owned(),
-				path_row(
-					&self.mdl,
-					browse_button("view-browse").on_click(cx.listener(move |_, _, window, cx| {
-						widgets::pick_file_into(mdl.clone(), window, cx);
-					})),
-				),
-				cx,
-			))
 			.child(
-				h_flex()
-					.gap_2()
+				toolbar()
+					.child(
+						path_row(
+							&self.mdl,
+							browse_button("view-browse").on_click(cx.listener(
+								move |_, _, window, cx| {
+									widgets::pick_file_into(mdl.clone(), window, cx);
+								},
+							)),
+						)
+						.flex_1()
+						.min_w_0(),
+					)
 					.child(
 						Button::new("view-check")
 							.icon(Icon::new(IconName::Search))
@@ -518,7 +497,10 @@ impl Render for ViewView {
 							.loading(checking)
 							.disabled(!has_game || !has_model)
 							.on_click(cx.listener(|this, _, window, cx| this.inspect(window, cx))),
-					)
+					),
+			)
+			.child(
+				toolbar()
 					.child(
 						Button::new("view-decompile")
 							.label(t!("view.decompile"))
@@ -547,15 +529,6 @@ impl Render for ViewView {
 							.on_click(cx.listener(|this, _, _, cx| this.open(false, cx))),
 					),
 			)
-			.child(
-				div()
-					.flex_1()
-					.min_h_0()
-					.border_1()
-					.border_color(cx.theme().border)
-					.rounded(cx.theme().radius)
-					.overflow_hidden()
-					.child(self.report(cx)),
-			)
+			.child(table_frame(cx).flex_1().child(self.report(cx)))
 	}
 }

@@ -3,12 +3,14 @@ use std::path::PathBuf;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::table::{DataTable, TableEvent, TableState};
+use gpui_kit::component::table::{TableEvent, TableState};
 use gpui_kit::component::{
 	ActiveTheme, Disableable, Icon, IconName, Sizable, WindowExt, h_flex, v_flex,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::badge::{Badge, Tone};
+use jonny_rust_ui::page::{PageHeader, toolbar};
 use jonny_rust_ui::theme::Mono;
 use prybar_core::Command;
 use prybar_core::engine::{Event, RequestId, TaskId};
@@ -17,8 +19,9 @@ use prybar_core::vfs::{Found, MountKind};
 use rust_i18n::t;
 
 use crate::model::{EngineEvent, Model};
-use crate::widgets::{self, empty_state, page_header};
+use crate::widgets::{self, empty_state, intro, side_pane};
 
+use super::columns::{ROW_HEIGHT, framed, framed_text};
 use super::packages_table::{ResultsTable, source_label};
 
 /// Opens the package on the package page, filtered to `path`.
@@ -137,16 +140,14 @@ impl GameFilesView {
 
 	fn list(&self, cx: &App) -> AnyElement {
 		if !self.results.read(cx).delegate().matches.is_empty() {
-			return DataTable::new(&self.results)
-				.header_row_height(px(32.))
-				.into_any_element();
+			return framed(&self.results, ROW_HEIGHT, cx);
 		}
 		let text = match self.state {
 			State::Idle => t!("files.hint"),
 			State::Searching(_) => t!("files.searching"),
 			State::Done => t!("files.nothing"),
 		};
-		empty_state(text.into_owned(), cx)
+		framed_text(text.into_owned(), cx)
 	}
 
 	fn decompile(&mut self, source: ModelSource, window: &mut Window, cx: &mut Context<Self>) {
@@ -159,10 +160,9 @@ impl GameFilesView {
 			return empty_state(t!("files.sources_hint").into_owned(), cx);
 		};
 		let rows = found.sources.iter().enumerate().map(|(i, source)| {
-			let (state, color) = if i == 0 {
-				(t!("files.loaded"), theme.success)
-			} else {
-				(t!("files.shadowed"), theme.muted_foreground)
+			let badge = match i {
+				0 => Badge::new(Tone::Success, t!("files.loaded").into_owned()),
+				_ => Badge::new(Tone::Muted, t!("files.shadowed").into_owned()).hollow(),
 			};
 			let action = match source.kind {
 				MountKind::Package => {
@@ -210,12 +210,13 @@ impl GameFilesView {
 										.when(i == 0, |this| this.font_weight(FontWeight::SEMIBOLD))
 										.child(source_label(source)),
 								)
-								.child(div().text_xs().text_color(color).child(state)),
+								.child(badge),
 						)
 						.child(
 							div()
 								.truncate()
 								.text_xs()
+								.mono(cx)
 								.text_color(theme.muted_foreground)
 								.child(source.file().display().to_string()),
 						),
@@ -285,23 +286,18 @@ impl GameFilesView {
 
 impl Render for GameFilesView {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let theme = cx.theme().clone();
 		let has_game = self.model.read(cx).target.is_some();
 		let searching = matches!(self.state, State::Searching(_));
+		let list = self.list(cx);
+		let sources = self.sources(cx);
 		v_flex()
 			.size_full()
-			.p_5()
-			.gap_3()
-			.child(page_header(
-				t!("page.files").into_owned(),
-				Some(t!("files.subtitle").into_owned()),
-				cx,
-			))
+			.child(PageHeader::new(t!("page.files").into_owned()))
+			.child(intro(t!("files.subtitle"), cx))
 			.child(
-				h_flex()
-					.gap_2()
+				toolbar()
 					.child(
-						div().flex_1().child(
+						div().flex_1().min_w_0().child(
 							Input::new(&self.query)
 								.small()
 								.prefix(Icon::new(IconName::Search).small()),
@@ -321,19 +317,9 @@ impl Render for GameFilesView {
 				h_flex()
 					.flex_1()
 					.min_h_0()
-					.gap_3()
-					.child(v_flex().flex_1().min_w_0().h_full().child(self.list(cx)))
-					.child(
-						v_flex()
-							.w(px(460.))
-							.flex_shrink_0()
-							.h_full()
-							.border_1()
-							.border_color(theme.border)
-							.rounded(theme.radius)
-							.overflow_hidden()
-							.child(self.sources(cx)),
-					),
+					.items_stretch()
+					.child(list)
+					.child(side_pane(sources, cx)),
 			)
 	}
 }

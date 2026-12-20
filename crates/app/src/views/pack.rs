@@ -8,6 +8,8 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{ActiveTheme, Disableable, Icon, Sizable, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::page::PageHeader;
+use jonny_rust_ui::settings::{Setting, segments};
 use jonny_rust_ui::theme::Mono;
 use prybar_core::gma_whitelist;
 use prybar_core::packer::{self, ADDON_TAGS, ADDON_TYPES, AddonInfo, Format};
@@ -17,7 +19,7 @@ use rust_i18n::t;
 use crate::icons::AppIcon;
 use crate::model::Model;
 use crate::ui_state::OutputMode;
-use crate::widgets::{self, browse_button, choice, field, hint, page_header, path_row};
+use crate::widgets::{self, bottom_bar, browse_button, hint, intro, path_row, warning};
 
 pub struct PackView {
 	model: Entity<Model>,
@@ -470,27 +472,23 @@ impl Render for PackView {
 		let has_folder = !widgets::text(&self.folder, cx).is_empty();
 		let folder = self.folder.clone();
 		let output = self.output.clone();
-		let theme = cx.theme().clone();
 
-		let formats = h_flex()
-			.gap_1()
-			.child(
-				choice("format-vpk", t!("pack.vpk"), !prefs.gma).on_click(cx.listener(
-					|this, _, _, cx| {
-						this.model.update(cx, |m, _| m.ui.pack.gma = false);
-						this.check = None;
-						cx.notify();
-					},
-				)),
-			)
-			.child(
-				choice("format-gma", t!("pack.gma"), prefs.gma).on_click(cx.listener(
-					|this, _, window, cx| {
-						this.model.update(cx, |m, _| m.ui.pack.gma = true);
-						this.load_addon_json(window, cx);
-					},
-				)),
-			);
+		let pick_format = cx.listener(|this: &mut Self, ix: &usize, window, cx| {
+			let gma = *ix == 1;
+			this.model.update(cx, |m, _| m.ui.pack.gma = gma);
+			if gma {
+				this.load_addon_json(window, cx);
+			} else {
+				this.check = None;
+				cx.notify();
+			}
+		});
+		let formats = segments(
+			"pack-format",
+			[t!("pack.vpk").into_owned(), t!("pack.gma").into_owned()],
+			usize::from(prefs.gma),
+			move |ix, window, cx| pick_format(&ix, window, cx),
+		);
 		let options = h_flex()
 			.gap_4()
 			.when(!prefs.gma, |this| {
@@ -534,36 +532,25 @@ impl Render for PackView {
 			.when(!own_gma, |this| {
 				this.child(div().flex_1().child(Input::new(&self.extra).small()))
 			});
+		let pick_output = cx.listener(|this: &mut Self, ix: &usize, _, cx| {
+			let mode = match ix {
+				0 => OutputMode::Beside,
+				_ => OutputMode::Folder,
+			};
+			this.model.update(cx, |m, _| m.ui.pack.output = mode);
+			cx.notify();
+		});
 		let output_row = v_flex()
 			.gap_2()
-			.child(
-				h_flex()
-					.gap_1()
-					.child(
-						choice(
-							"pack-out-beside",
-							t!("pack.out_beside"),
-							prefs.output != OutputMode::Folder,
-						)
-						.on_click(cx.listener(|this, _, _, cx| {
-							this.model
-								.update(cx, |m, _| m.ui.pack.output = OutputMode::Beside);
-							cx.notify();
-						})),
-					)
-					.child(
-						choice(
-							"pack-out-folder",
-							t!("pack.out_folder"),
-							prefs.output == OutputMode::Folder,
-						)
-						.on_click(cx.listener(|this, _, _, cx| {
-							this.model
-								.update(cx, |m, _| m.ui.pack.output = OutputMode::Folder);
-							cx.notify();
-						})),
-					),
-			)
+			.child(segments(
+				"pack-output",
+				[
+					t!("pack.out_beside").into_owned(),
+					t!("pack.out_folder").into_owned(),
+				],
+				usize::from(prefs.output == OutputMode::Folder),
+				move |ix, window, cx| pick_output(&ix, window, cx),
+			))
 			.when(prefs.output == OutputMode::Folder, |this| {
 				this.child(path_row(
 					&self.output,
@@ -575,76 +562,66 @@ impl Render for PackView {
 				))
 			});
 
-		v_flex()
+		let folder_row = path_row(
+			&self.folder,
+			browse_button("pack-browse").on_click(cx.listener(move |_, _, window, cx| {
+				let folder = folder.clone();
+				widgets::pick_paths(
+					widgets::PickOptions {
+						folders: true,
+						multiple: false,
+					},
+					window,
+					cx,
+					move |this: &mut Self, paths, window, cx| {
+						widgets::set_text(&folder, paths[0].display().to_string(), window, cx);
+						this.load_addon_json(window, cx);
+					},
+				);
+			})),
+		);
+		let check = self
+			.check
+			.as_ref()
+			.filter(|_| prefs.gma && has_folder)
+			.map(|check| check_report(check, prefs.warn_invalid, cx));
+		let form = v_flex()
 			.id("pack")
-			.size_full()
+			.flex_1()
+			.min_h_0()
 			.overflow_y_scroll()
-			.p_5()
+			.px_5()
+			.pt_1()
+			.pb_4()
 			.gap_4()
-			.child(page_header(
-				t!("page.pack").into_owned(),
-				Some(t!("pack.subtitle").into_owned()),
-				cx,
-			))
-			.when_some(missing_tool, |this, name| {
-				this.child(
-					div().text_sm().text_color(theme.warning).child(
-						t!("pack.no_tool", name = name, tool = format.tool_name()).into_owned(),
-					),
-				)
-			})
-			.child(field(
-				t!("pack.folder").into_owned(),
-				path_row(
-					&self.folder,
-					browse_button("pack-browse").on_click(cx.listener(move |_, _, window, cx| {
-						let folder = folder.clone();
-						widgets::pick_paths(
-							widgets::PickOptions {
-								folders: true,
-								multiple: false,
-							},
-							window,
-							cx,
-							move |this: &mut Self, paths, window, cx| {
-								widgets::set_text(
-									&folder,
-									paths[0].display().to_string(),
-									window,
-									cx,
-								);
-								this.load_addon_json(window, cx);
-							},
-						);
-					})),
-				),
-				cx,
-			))
-			.child(field(t!("pack.format").into_owned(), formats, cx))
+			.child(Setting::new(t!("pack.folder"), folder_row))
+			.child(Setting::new(t!("pack.format"), formats))
 			.when(prefs.gma, |this| {
-				this.child(field("addon.json".into(), self.addon_fields(cx), cx))
+				this.child(Setting::new("addon.json", self.addon_fields(cx)))
 			})
-			.child(field(t!("pack.options").into_owned(), options, cx))
-			.when_some(
-				self.check.as_ref().filter(|_| prefs.gma && has_folder),
-				|this, check| {
-					this.child(field(
-						String::new(),
-						check_report(check, prefs.warn_invalid, cx),
-						cx,
-					))
-				},
-			)
-			.child(field(t!("pack.output").into_owned(), output_row, cx))
+			.child(Setting::new(t!("pack.options"), options))
+			.children(check.map(|check| Setting::new("", check)))
+			.child(Setting::new(t!("pack.output"), output_row));
+		v_flex()
+			.size_full()
+			.child(PageHeader::new(t!("page.pack").into_owned()))
+			.child(intro(t!("pack.subtitle"), cx))
+			.when_some(missing_tool, |this, name| {
+				let text = t!("pack.no_tool", name = name, tool = format.tool_name());
+				this.child(warning(text, cx))
+			})
+			.child(form)
 			.child(
-				h_flex().child(
-					Button::new("pack-go")
-						.icon(Icon::from(AppIcon::Pack))
-						.label(t!("pack.pack"))
-						.small()
-						.primary()
-						.disabled(!has_folder)
-						.on_click(cx.listener(|this, _, window, cx| this.pack(window, cx))),
+				bottom_bar(cx).child(
+					h_flex().justify_end().child(
+						Button::new("pack-go")
+							.icon(Icon::from(AppIcon::Pack))
+							.label(t!("pack.pack"))
+							.small()
+							.primary()
+							.disabled(!has_folder)
+							.on_click(cx.listener(|this, _, window, cx| this.pack(window, cx))),
+					),
 				),
 			)
 	}

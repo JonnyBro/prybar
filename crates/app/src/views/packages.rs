@@ -4,12 +4,15 @@ use std::sync::Arc;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{EditorState, Input, InputEvent, InputState};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::table::{DataTable, TableEvent, TableState};
+use gpui_kit::component::table::{TableEvent, TableState};
 use gpui_kit::component::{
 	ActiveTheme, Disableable, Icon, IconName, Sizable, WindowExt, h_flex, v_flex,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::page::{PageHeader, toolbar};
+use jonny_rust_ui::settings::{Setting, segments};
+use jonny_rust_ui::theme::Mono;
 use prybar_core::Command;
 use prybar_core::engine::{Event, RequestId};
 use prybar_core::inspect::ModelSource;
@@ -18,8 +21,9 @@ use rust_i18n::t;
 
 use crate::model::{EngineEvent, Model};
 use crate::ui_state::OutputMode;
-use crate::widgets::{self, browse_button, choice, empty_state, field, page_header, path_row};
+use crate::widgets::{self, bottom_bar, browse_button, empty_state, path_row, side_pane};
 
+use super::columns::{ROW_HEIGHT, framed};
 use super::packages_table::EntriesTable;
 use super::text_window::{self, TextWindow};
 
@@ -375,6 +379,7 @@ impl PackagesView {
 						.w_full()
 						.text_center()
 						.text_sm()
+						.mono(cx)
 						.child(entry.path.clone()),
 				)
 				.child(
@@ -395,7 +400,7 @@ impl PackagesView {
 		let centered = |text: String| empty_state(text, cx);
 		match &self.preview {
 			Preview::None => centered(t!("packages.preview_hint").into_owned()),
-			Preview::Loading(_) => centered("…".into()),
+			Preview::Loading(_) => centered("...".into()),
 			Preview::Unsupported => centered(t!("packages.no_preview").into_owned()),
 			Preview::Error(e) => centered(e.clone()),
 			Preview::Image { image, caption } => v_flex()
@@ -439,6 +444,7 @@ impl PackagesView {
 									.min_w_0()
 									.truncate()
 									.text_xs()
+									.mono(cx)
 									.text_color(theme.muted_foreground)
 									.child(path.clone()),
 							)
@@ -467,7 +473,6 @@ impl PackagesView {
 
 impl Render for PackagesView {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let theme = cx.theme().clone();
 		let prefs = self.model.read(cx).ui.packages.clone();
 		let file = self.file.clone();
 		let output = self.output.clone();
@@ -484,45 +489,32 @@ impl Render for PackagesView {
 				)
 				.into_owned();
 				if let Some(title) = package.title.as_ref().filter(|t| !t.is_empty()) {
-					text = format!("{title} · {text}");
+					text = format!("{title} - {text}");
 				}
 				text
 			}
 			(None, None, None) => t!("packages.none").into_owned(),
 		};
 
-		let list = DataTable::new(&self.entries).header_row_height(px(32.));
-
+		let pick_output = cx.listener(|this: &mut Self, ix: &usize, _, cx| {
+			let mode = match ix {
+				0 => OutputMode::Beside,
+				_ => OutputMode::Folder,
+			};
+			this.model.update(cx, |m, _| m.ui.packages.output = mode);
+			cx.notify();
+		});
 		let output_row = v_flex()
 			.gap_2()
-			.child(
-				h_flex()
-					.gap_1()
-					.child(
-						choice(
-							"unpack-beside",
-							t!("packages.out_beside"),
-							prefs.output != OutputMode::Folder,
-						)
-						.on_click(cx.listener(|this, _, _, cx| {
-							this.model
-								.update(cx, |m, _| m.ui.packages.output = OutputMode::Beside);
-							cx.notify();
-						})),
-					)
-					.child(
-						choice(
-							"unpack-folder",
-							t!("packages.out_folder"),
-							prefs.output == OutputMode::Folder,
-						)
-						.on_click(cx.listener(|this, _, _, cx| {
-							this.model
-								.update(cx, |m, _| m.ui.packages.output = OutputMode::Folder);
-							cx.notify();
-						})),
-					),
-			)
+			.child(segments(
+				"unpack-output",
+				[
+					t!("packages.out_beside").into_owned(),
+					t!("packages.out_folder").into_owned(),
+				],
+				usize::from(prefs.output == OutputMode::Folder),
+				move |ix, window, cx| pick_output(&ix, window, cx),
+			))
 			.when(prefs.output == OutputMode::Folder, |this| {
 				this.child(path_row(
 					&self.output,
@@ -534,43 +526,48 @@ impl Render for PackagesView {
 				))
 			});
 
+		let pane = match self.model_actions(cx) {
+			Some(actions) => actions,
+			None => self.preview(cx),
+		};
 		v_flex()
 			.size_full()
-			.p_5()
-			.gap_3()
-			.child(page_header(
-				t!("page.packages").into_owned(),
-				Some(summary),
-				cx,
-			))
 			.child(
-				h_flex()
-					.gap_2()
-					.child(div().flex_1().child(path_row(
-						&self.file,
-						browse_button("package-browse").on_click(cx.listener(
-							move |_, _, window, cx| {
-								let file = file.clone();
-								widgets::pick_paths(
-									widgets::PickOptions {
-										folders: false,
-										multiple: false,
-									},
-									window,
-									cx,
-									move |this: &mut Self, paths, window, cx| {
-										widgets::set_text(
-											&file,
-											paths[0].display().to_string(),
-											window,
-											cx,
-										);
-										this.open(window, cx);
-									},
-								);
-							},
-						)),
-					)))
+				PageHeader::new(t!("page.packages").into_owned())
+					.subtitle(summary.clone())
+					.subtitle_tooltip(summary),
+			)
+			.child(
+				toolbar()
+					.child(
+						path_row(
+							&self.file,
+							browse_button("package-browse").on_click(cx.listener(
+								move |_, _, window, cx| {
+									let file = file.clone();
+									widgets::pick_paths(
+										widgets::PickOptions {
+											folders: false,
+											multiple: false,
+										},
+										window,
+										cx,
+										move |this: &mut Self, paths, window, cx| {
+											widgets::set_text(
+												&file,
+												paths[0].display().to_string(),
+												window,
+												cx,
+											);
+											this.open(window, cx);
+										},
+									);
+								},
+							)),
+						)
+						.flex_1()
+						.min_w_0(),
+					)
 					.child(
 						Button::new("package-open")
 							.label(t!("packages.open"))
@@ -580,53 +577,48 @@ impl Render for PackagesView {
 					),
 			)
 			.child(
-				Input::new(&self.filter)
-					.small()
-					.prefix(Icon::new(IconName::Search).small()),
+				toolbar().child(
+					div().w_full().child(
+						Input::new(&self.filter)
+							.small()
+							.prefix(Icon::new(IconName::Search).small()),
+					),
+				),
 			)
 			.child(
 				h_flex()
 					.flex_1()
 					.min_h_0()
-					.gap_3()
-					.child(v_flex().flex_1().min_w_0().h_full().child(list))
-					.child(
-						v_flex()
-							.w(px(460.))
-							.flex_shrink_0()
-							.h_full()
-							.border_1()
-							.border_color(theme.border)
-							.rounded(theme.radius)
-							.overflow_hidden()
-							.child(match self.model_actions(cx) {
-								Some(actions) => actions,
-								None => self.preview(cx),
-							}),
-					),
+					.items_stretch()
+					.child(framed(&self.entries, ROW_HEIGHT, cx))
+					.child(side_pane(pane, cx)),
 			)
-			.child(field(t!("packages.output").into_owned(), output_row, cx))
 			.child(
-				h_flex()
-					.gap_2()
+				bottom_bar(cx)
+					.child(Setting::new(t!("packages.output"), output_row))
 					.child(
-						Button::new("unpack-all")
-							.label(t!("packages.unpack_all"))
-							.small()
-							.primary()
-							.disabled(self.package.is_none())
-							.on_click(
-								cx.listener(|this, _, window, cx| this.unpack(false, window, cx)),
-							),
-					)
-					.child(
-						Button::new("unpack-selected")
-							.label(t!("packages.unpack_selected", n = picked))
-							.small()
-							.outline()
-							.disabled(self.package.is_none() || picked == 0)
-							.on_click(
-								cx.listener(|this, _, window, cx| this.unpack(true, window, cx)),
+						h_flex()
+							.justify_end()
+							.gap_2()
+							.child(
+								Button::new("unpack-selected")
+									.label(t!("packages.unpack_selected", n = picked))
+									.small()
+									.outline()
+									.disabled(self.package.is_none() || picked == 0)
+									.on_click(cx.listener(|this, _, window, cx| {
+										this.unpack(true, window, cx)
+									})),
+							)
+							.child(
+								Button::new("unpack-all")
+									.label(t!("packages.unpack_all"))
+									.small()
+									.primary()
+									.disabled(self.package.is_none())
+									.on_click(cx.listener(|this, _, window, cx| {
+										this.unpack(false, window, cx)
+									})),
 							),
 					),
 			)
@@ -634,10 +626,10 @@ impl Render for PackagesView {
 }
 
 fn texture_caption(info: &prybar_core::vtf::Info) -> String {
-	let mut size = format!("{}×{}", info.width, info.height);
+	let mut size = format!("{}x{}", info.width, info.height);
 	if info.depth > 1 {
-		size += &format!("×{}", info.depth);
+		size += &format!("x{}", info.depth);
 	}
 	let (major, minor) = info.version;
-	format!("{size} · {} · VTF {major}.{minor}", info.format.name())
+	format!("{size}, {}, VTF {major}.{minor}", info.format.name())
 }

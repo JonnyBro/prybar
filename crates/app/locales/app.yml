@@ -36,8 +36,8 @@ app.unknown_file:
   en: "Prybar does not open \"%{name}\"."
   ru: "Prybar не открывает \"%{name}\"."
 common.browse:
-  en: "Browse…"
-  ru: "Обзор…"
+  en: "Browse..."
+  ru: "Обзор..."
 common.cancel:
   en: "Cancel"
   ru: "Отмена"
@@ -57,8 +57,8 @@ game.none_hint:
   en: "Pick one on the Games page"
   ru: "Выберите её на странице \"Игры\""
 games.add_folder:
-  en: "Add Game Folder…"
-  ru: "Добавить папку игры…"
+  en: "Add Game Folder..."
+  ru: "Добавить папку игры..."
 games.add_folder_tip:
   en: "Add a game or mod folder with a gameinfo.txt that Steam does not list, e.g. a mod kept elsewhere."
   ru: "Добавить папку игры или мода с gameinfo.txt, которой нет в списках Steam, например мод в другом месте."
@@ -96,8 +96,8 @@ games.not_found:
   en: "not found"
   ru: "не найден"
 games.options:
-  en: "Launch options:"
-  ru: "Параметры запуска:"
+  en: "Launch options"
+  ru: "Параметры запуска"
 games.options_placeholder:
   en: "Game launch options, e.g. -dev -console +map gm_construct"
   ru: "Параметры запуска игры, например -dev -console +map gm_construct"
@@ -117,8 +117,8 @@ games.runs_on:
   en: "Runs on %{name}."
   ru: "Работает поверх %{name}."
 games.tools_choose:
-  en: "Choose Folder…"
-  ru: "Выбрать папку…"
+  en: "Choose Folder..."
+  ru: "Выбрать папку..."
 games.tools_custom:
   en: "custom"
   ru: "своя"
@@ -138,17 +138,17 @@ games.tools_reset:
   en: "Use the Game's Own"
   ru: "Использовать утилиты игры"
 games.tools_tip:
-  en: "Use tools (studiomdl, hlmv, …) from another folder, e.g. the bin folder of the game's Windows build."
-  ru: "Использовать утилиты (studiomdl, hlmv, …) из другой папки, например из bin Windows-сборки игры."
+  en: "Use tools (studiomdl, hlmv, ...) from another folder, e.g. the bin folder of the game's Windows build."
+  ru: "Использовать утилиты (studiomdl, hlmv, ...) из другой папки, например из bin Windows-сборки игры."
 games.use:
   en: "Work With This Game"
   ru: "Работать с этой игрой"
 compile.add_folder:
-  en: "Add Folder…"
-  ru: "Добавить папку…"
+  en: "Add Folder..."
+  ru: "Добавить папку..."
 compile.add_qc:
-  en: "Add QC…"
-  ru: "Добавить QC…"
+  en: "Add QC..."
+  ru: "Добавить QC..."
 compile.all:
   en: "Compile All"
   ru: "Компилировать все"
@@ -156,8 +156,8 @@ compile.clear:
   en: "Clear"
   ru: "Очистить"
 compile.compiling:
-  en: "compiling…"
-  ru: "компиляция…"
+  en: "compiling..."
+  ru: "компиляция..."
 compile.empty:
   en: "Add .qc files or drop them here."
   ru: "Добавьте файлы .qc или перетащите их сюда."
@@ -183,8 +183,8 @@ compile.open_hlmv:
   en: "Open in HLMV"
   ru: "Открыть в HLMV"
 compile.options:
-  en: "Options:"
-  ru: "Параметры:"
+  en: "Options"
+  ru: "Параметры"
 compile.out_folder:
   en: "Work folder"
   ru: "Рабочая папка"
@@ -195,8 +195,8 @@ compile.out_subfolder:
   en: "Subfolder of the QC's folder"
   ru: "Подпапка рядом с QC"
 compile.output:
-  en: "Output to:"
-  ru: "Куда:"
+  en: "Output to"
+  ru: "Куда"
 compile.queued:
   en: "queued"
   ru: "в очереди"
@@ -231,8 +231,8 @@ compile.no_modelname:
   en: "WARNING: No $modelname found in the QC file; compiled files were left in the game's \"models\" folder."
   ru: "ВНИМАНИЕ: в файле QC нет $modelname; скомпилированные файлы остались в папке \"models\" игры."
 view.decompile:
-  en: "Decompile To…"
-  ru: "Декомпилировать в…"
+  en: "Decompile To..."
+  ru: "Декомпилировать в..."
 view.check:
   en: "Check"
   ru: "Проверить"
@@ -246,8 +246,8 @@ view.hint:
   en: "Enter a model and press Check to see what the game can't find."
   ru: "Укажите модель и нажмите \"Проверить\": Prybar покажет, чего игра не найдёт."
 view.checking:
-  en: "Reading the game's files…"
-  ru: "Чтение файлов игры…"
+  en: "Reading the game's files..."
+  ru: "Чтение файлов игры..."
 view.no_problems:
   en: "No problems found"
   ru: "Проблем не найдено"
@@ -341,9 +341,6 @@ view.bone_names:
 files.inspect:
   en: "Check Model"
   ru: "Проверить модель"
-view.mdl:
-  en: "Model:"
-  ru: "Модель:"
 view.no_hlmv:
   en: "%{name} has no hlmv. Set a tools folder on the Games page."
   ru: "У %{name} нет hlmv. Укажите папку утилит на странице \"Игры\"."
@@ -381,8 +378,8 @@ files.hint:
   en: "Type part of a name and press Enter."
   ru: "Введите часть имени и нажмите Enter."
 files.searching:
-  en: "Reading the game's files…"
-  ru: "Чтение файлов игры…"
+  en: "Reading the game's files..."
+  ru: "Чтение файлов игры..."
 files.nothing:
   en: "The game has no file with this in its path."
   ru: "У игры нет файлов с таким текстом в пути."
@@ -403,7 +400,7 @@ files.show_folder:
   ru: "Показать"
 packages.need_file:
   en: "Enter the path to a package or pick one with Browse."
-  ru: "Укажите путь к пакету или выберите его через \"Обзор…\"."
+  ru: "Укажите путь к пакету или выберите его через \"Обзор...\"."
 packages.need_folder:
   en: "Select an output folder."
   ru: "Выберите папку для распаковки."
@@ -417,8 +414,8 @@ packages.open:
   en: "Open"
   ru: "Открыть"
 packages.opening:
-  en: "Opening…"
-  ru: "Открытие…"
+  en: "Opening..."
+  ru: "Открытие..."
 packages.out_beside:
   en: "Subfolder next to the package"
   ru: "Подпапка рядом с пакетом"
@@ -426,8 +423,8 @@ packages.out_folder:
   en: "Work folder"
   ru: "Рабочая папка"
 packages.output:
-  en: "Unpack to:"
-  ru: "Распаковать в:"
+  en: "Unpack to"
+  ru: "Распаковать в"
 packages.output_placeholder:
   en: "Folder for unpacked files"
   ru: "Папка для распакованных файлов"
@@ -435,8 +432,8 @@ packages.preview_hint:
   en: "Select a file to preview it."
   ru: "Выберите файл для предпросмотра."
 packages.summary:
-  en: "%{format} · %{count} files"
-  ru: "%{format} · файлов: %{count}"
+  en: "%{format}, %{count} files"
+  ru: "%{format}, файлов: %{count}"
 packages.unpack_all:
   en: "Unpack All"
   ru: "Распаковать всё"
@@ -471,14 +468,14 @@ pack.extra_placeholder:
   en: "Additional packer options"
   ru: "Дополнительные параметры упаковщика"
 pack.folder:
-  en: "Folder:"
-  ru: "Папка:"
+  en: "Folder"
+  ru: "Папка"
 pack.folder_placeholder:
   en: "Folder to pack"
   ru: "Папка для упаковки"
 pack.format:
-  en: "Format:"
-  ru: "Формат:"
+  en: "Format"
+  ru: "Формат"
 pack.gma:
   en: "GMA"
   ru: "GMA"
@@ -495,8 +492,8 @@ pack.no_tool:
   en: "%{name} has no %{tool}. Set a tools folder on the Games page."
   ru: "У %{name} нет %{tool}. Укажите папку утилит на странице \"Игры\"."
 pack.options:
-  en: "Options:"
-  ru: "Параметры:"
+  en: "Options"
+  ru: "Параметры"
 pack.out_beside:
   en: "Next to the folder"
   ru: "Рядом с папкой"
@@ -504,8 +501,8 @@ pack.out_folder:
   en: "Work folder"
   ru: "Рабочая папка"
 pack.output:
-  en: "Output to:"
-  ru: "Куда:"
+  en: "Output to"
+  ru: "Куда"
 pack.output_placeholder:
   en: "Folder for the packed file"
   ru: "Папка для упакованного файла"
@@ -537,8 +534,8 @@ pack.warn_invalid:
   en: "Skip files not on gmad's whitelist"
   ru: "Пропускать файлы вне вайтлиста gmad"
 ws.changes:
-  en: "Changes:"
-  ru: "Изменения:"
+  en: "Changes"
+  ru: "Изменения"
 ws.changes_placeholder:
   en: "Change notes (updates only)"
   ru: "Описание изменений (только для обновлений)"
@@ -549,8 +546,8 @@ ws.confirm_update:
   en: "Upload to workshop item %{id}?"
   ru: "Загрузить в предмет мастерской %{id}?"
 ws.content:
-  en: "Content:"
-  ru: "Содержимое:"
+  en: "Content"
+  ru: "Содержимое"
 ws.content_placeholder:
   en: "A .gma file, or a folder with addon.json to pack first"
   ru: "Файл .gma или папка с addon.json, которую нужно сначала упаковать"
@@ -561,23 +558,23 @@ ws.empty:
   en: "Refresh to list your items. Select one to update it."
   ru: "Обновите список, чтобы увидеть свои предметы. Выберите предмет, чтобы обновить его."
 ws.folder_to_pack:
-  en: "Folder to Pack…"
-  ru: "Папка для упаковки…"
+  en: "Folder to Pack..."
+  ru: "Папка для упаковки..."
 ws.gma_file:
-  en: "GMA File…"
-  ru: "Файл GMA…"
+  en: "GMA File..."
+  ru: "Файл GMA..."
 ws.icon:
-  en: "Icon:"
-  ru: "Значок:"
+  en: "Icon"
+  ru: "Значок"
 ws.icon_placeholder:
   en: "Any image; converted to a 512x512 JPEG if needed"
-  ru: "Любое изображение; при необходимости преобразуется в JPEG 512×512"
+  ru: "Любое изображение; при необходимости преобразуется в JPEG 512x512"
 ws.id_placeholder:
   en: "Empty creates a new item"
   ru: "Если пусто, будет создан новый предмет"
 ws.item_id:
-  en: "Item ID:"
-  ru: "ID предмета:"
+  en: "Item ID"
+  ru: "ID предмета"
 ws.new_hidden:
   en: "New items start hidden; make them public on the workshop page."
   ru: "Новые предметы создаются скрытыми; сделайте их публичными на странице мастерской."
@@ -624,17 +621,17 @@ dl.links_placeholder:
   en: "Workshop links or IDs; collections are expanded"
   ru: "Ссылки или ID предметов; коллекции раскрываются"
 dl.looking_up:
-  en: "Getting item details…"
-  ru: "Получение сведений о предметах…"
+  en: "Getting item details..."
+  ru: "Получение сведений о предметах..."
 dl.need_folder:
   en: "Select an output folder."
   ru: "Выберите папку для загрузок."
 dl.options:
-  en: "Options:"
-  ru: "Параметры:"
+  en: "Options"
+  ru: "Параметры"
 dl.output:
-  en: "Output to:"
-  ru: "Куда:"
+  en: "Output to"
+  ru: "Куда"
 dl.output_placeholder:
   en: "Folder for downloaded items"
   ru: "Папка для загруженных предметов"
@@ -834,8 +831,8 @@ update.open_page:
   en: "Version %{version} is out"
   ru: "Вышла версия %{version}"
 update.installing:
-  en: "Updating…"
-  ru: "Обновление…"
+  en: "Updating..."
+  ru: "Обновление..."
 update.restart:
   en: "Restart"
   ru: "Перезапустить"
@@ -852,8 +849,8 @@ pack.check_invalid:
   en: "Files gmad does not allow (%{n}):"
   ru: "Файлы, которые gmad не пропустит (%{n}):"
 pack.check_more:
-  en: "…and %{n} more"
-  ru: "…и ещё %{n}"
+  en: "...and %{n} more"
+  ru: "...и ещё %{n}"
 pack.check_will_skip:
   en: "They will be left out."
   ru: "Они будут пропущены."
@@ -882,8 +879,8 @@ set.use_game_tools_hint:
   en: "Prybar writes VPK and GMA files itself, without the game or Proton. Turn this on to use the selected game's vpk and gmad, e.g. after a tool update Prybar doesn't support yet or for vpk options other than -c."
   ru: "Prybar пишет VPK и GMA сам, без игры и Proton. Включите, чтобы паковать через vpk и gmad выбранной игры, например после обновления утилит, которое Prybar ещё не поддерживает, или ради параметров vpk кроме -c."
 pack.chunk_size:
-  en: "Chunk size:"
-  ru: "Размер части:"
+  en: "Chunk size"
+  ru: "Размер части"
 pack.megabytes:
   en: "MB"
   ru: "МБ"

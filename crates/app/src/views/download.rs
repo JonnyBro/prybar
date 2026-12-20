@@ -5,20 +5,25 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::table::{DataTable, TableEvent, TableState};
+use gpui_kit::component::table::{TableEvent, TableState};
 use gpui_kit::component::{
-	ActiveTheme, Disableable, Icon, IconName, Sizable, Size, WindowExt, h_flex, v_flex,
+	ActiveTheme, Disableable, Icon, IconName, Sizable, WindowExt, h_flex, v_flex,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::page::{PageHeader, toolbar};
+use jonny_rust_ui::settings::Setting;
+use jonny_rust_ui::table::table_frame;
 use prybar_core::Command;
 use prybar_core::engine::{Event, FoundItem, RequestId};
 use prybar_core::workshop::{self, ItemDetails, item_url};
 use rust_i18n::t;
 
+use crate::icons::AppIcon;
 use crate::model::{EngineEvent, Model};
-use crate::widgets::{self, browse_button, field, hint, page_header, path_row};
+use crate::widgets::{self, bottom_bar, browse_button, hint, intro, path_row};
 
+use super::columns::{framed, framed_text};
 use super::download_table::{self, DownloadTable, Row, Source};
 
 pub struct DownloadView {
@@ -204,7 +209,6 @@ impl DownloadView {
 
 impl Render for DownloadView {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let theme = cx.theme().clone();
 		let prefs = self.model.read(cx).ui.download.clone();
 		let has_links = !self.links.read(cx).value().trim().is_empty();
 		let rows = &self.table.read(cx).delegate().rows;
@@ -212,17 +216,21 @@ impl Render for DownloadView {
 		let empty = rows.is_empty();
 		let output = self.output.clone();
 
-		let list: AnyElement = if self.looking_up.is_some() {
-			centered(t!("dl.looking_up").into_owned(), theme.muted_foreground)
+		let list = if self.looking_up.is_some() {
+			framed_text(t!("dl.looking_up").into_owned(), cx)
 		} else if let Some(error) = &self.error {
-			centered(error.clone(), theme.danger)
-		} else if empty {
-			centered(t!("dl.hint").into_owned(), theme.muted_foreground)
-		} else {
-			DataTable::new(&self.table)
-				.with_size(Size::Size(px(download_table::ROW_HEIGHT)))
-				.header_row_height(px(32.))
+			table_frame(cx)
+				.flex_1()
+				.p_4()
+				.justify_center()
+				.text_center()
+				.text_color(cx.theme().danger)
+				.child(error.clone())
 				.into_any_element()
+		} else if empty {
+			framed_text(t!("dl.hint").into_owned(), cx)
+		} else {
+			framed(&self.table, download_table::ROW_HEIGHT, cx)
 		};
 
 		let options = h_flex()
@@ -252,17 +260,11 @@ impl Render for DownloadView {
 
 		v_flex()
 			.size_full()
-			.p_5()
-			.gap_3()
-			.child(page_header(
-				t!("page.download").into_owned(),
-				Some(t!("dl.subtitle").into_owned()),
-				cx,
-			))
-			.child(Textarea::new(&self.links))
+			.child(PageHeader::new(t!("page.download").into_owned()))
+			.child(intro(t!("dl.subtitle"), cx))
+			.child(toolbar().child(div().w_full().child(Textarea::new(&self.links))))
 			.child(
-				h_flex()
-					.gap_2()
+				toolbar()
 					.child(
 						Button::new("dl-look-up")
 							.icon(Icon::new(IconName::Search))
@@ -274,40 +276,34 @@ impl Render for DownloadView {
 					)
 					.child(hint(t!("dl.ctrl_enter"), cx)),
 			)
-			.child(v_flex().flex_1().min_h_0().child(list))
-			.child(field(
-				t!("dl.output").into_owned(),
-				path_row(
-					&self.output,
-					browse_button("dl-browse").on_click(cx.listener(move |_, _, window, cx| {
-						widgets::pick_folder_into(output.clone(), window, cx);
-					})),
-				),
-				cx,
-			))
-			.child(field(t!("dl.options").into_owned(), options, cx))
+			.child(list)
 			.child(
-				h_flex().child(
-					Button::new("dl-go")
-						.icon(Icon::from(crate::icons::AppIcon::Download))
-						.label(t!("dl.download", n = valid))
-						.small()
-						.primary()
-						.disabled(valid == 0)
-						.on_click(cx.listener(|this, _, window, cx| this.download(window, cx))),
-				),
+				bottom_bar(cx)
+					.child(Setting::new(
+						t!("dl.output"),
+						path_row(
+							&self.output,
+							browse_button("dl-browse").on_click(cx.listener(
+								move |_, _, window, cx| {
+									widgets::pick_folder_into(output.clone(), window, cx);
+								},
+							)),
+						),
+					))
+					.child(Setting::new(t!("dl.options"), options))
+					.child(
+						h_flex().justify_end().child(
+							Button::new("dl-go")
+								.icon(Icon::from(AppIcon::Download))
+								.label(t!("dl.download", n = valid))
+								.small()
+								.primary()
+								.disabled(valid == 0)
+								.on_click(
+									cx.listener(|this, _, window, cx| this.download(window, cx)),
+								),
+						),
+					),
 			)
 	}
-}
-
-fn centered(text: String, color: Hsla) -> AnyElement {
-	div()
-		.flex_1()
-		.flex()
-		.items_center()
-		.justify_center()
-		.p_4()
-		.text_color(color)
-		.child(text)
-		.into_any_element()
 }

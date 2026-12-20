@@ -1,9 +1,16 @@
-//! Column widths, saved per table in the UI state.
+//! The look every table shares, and column widths saved in the UI state.
 
-use gpui_kit::component::table::{Column, TableDelegate, TableEvent, TableState};
+use gpui_kit::component::table::{Column, DataTable, TableDelegate, TableEvent, TableState};
+use gpui_kit::component::{Sizable, Size, v_flex};
+use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::table::{framed_table, table_frame};
+use jonny_rust_ui::theme;
 
 use crate::model::Model;
+use crate::widgets::empty_state;
+
+pub const ROW_HEIGHT: f32 = 34.;
 
 /// Widths from the last run, in column order. Empty until the user resizes.
 #[derive(Debug, Clone, Default)]
@@ -45,4 +52,35 @@ pub fn new_table<D: Remembered, V: 'static>(
 		}
 	});
 	(table, subscription)
+}
+
+/// Fills the room it gets. `row_height` is for the 100% scale.
+pub fn framed<D: TableDelegate>(
+	table: &Entity<TableState<D>>,
+	row_height: f32,
+	cx: &App,
+) -> AnyElement {
+	let scale = theme::scale(cx);
+	let table = DataTable::new(table)
+		.bordered(false)
+		.with_size(Size::Size(px(row_height * scale)))
+		.header_row_height(px(ROW_HEIGHT * scale));
+	// Only the frame: the header and the rows are the table's own.
+	let frame = framed_table(Empty, table, 0, px(0.), cx).h_full();
+	v_flex()
+		.flex_1()
+		.min_w_0()
+		.min_h_0()
+		.text_sm()
+		.child(frame)
+		.into_any_element()
+}
+
+/// The same frame with a text, for a table without rows.
+pub fn framed_text(text: impl Into<SharedString>, cx: &App) -> AnyElement {
+	table_frame(cx)
+		.flex_1()
+		.min_w_0()
+		.child(empty_state(text, cx))
+		.into_any_element()
 }

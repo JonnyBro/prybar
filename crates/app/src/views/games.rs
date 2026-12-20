@@ -4,18 +4,20 @@ use std::sync::Arc;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::table::{DataTable, TableEvent, TableState};
+use gpui_kit::component::table::{TableEvent, TableState};
 use gpui_kit::component::{ActiveTheme, Disableable, Icon, IconName, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::page::{PageHeader, toolbar};
 use prybar_core::paths::clean_path;
 use prybar_core::steam::App as SteamApp;
 use prybar_core::{Command, Games, Target, launcher};
 use rust_i18n::t;
 
 use crate::model::Model;
-use crate::widgets::{self, PickOptions, page_header};
+use crate::widgets::{self, PickOptions, bottom_bar};
 
+use super::columns::{ROW_HEIGHT, framed};
 use super::games_table::{GamesTable, Row};
 
 pub struct GamesView {
@@ -256,7 +258,7 @@ impl GamesView {
 		}
 	}
 
-	fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+	fn toolbar(&self, cx: &mut Context<Self>) -> Div {
 		let model = self.model.read(cx);
 		let selection = self.selection(cx);
 		let app_id = selection.as_ref().map_or(0, |(app, _)| app.id);
@@ -277,9 +279,7 @@ impl GamesView {
 			})
 			.cloned();
 		let entity = cx.entity().downgrade();
-		h_flex()
-			.gap_2()
-			.flex_wrap()
+		toolbar()
 			.child(
 				Button::new("games-add")
 					.icon(Icon::new(IconName::Plus))
@@ -293,7 +293,7 @@ impl GamesView {
 				Button::new("games-use")
 					.label(t!("games.use"))
 					.small()
-					.primary()
+					.outline()
 					.disabled(self.target(cx).is_none())
 					.on_click(cx.listener(|this, _, _, cx| this.use_selected(cx))),
 			)
@@ -344,17 +344,6 @@ impl GamesView {
 						})),
 				)
 			})
-			.child(div().flex_1())
-			.child(
-				Button::new("games-refresh")
-					.icon(Icon::new(IconName::RefreshCw))
-					.label(t!("common.refresh"))
-					.small()
-					.ghost()
-					.on_click(cx.listener(|this, _, _, cx| {
-						this.model.read(cx).send(Command::RefreshGames)
-					})),
-			)
 	}
 }
 
@@ -373,45 +362,53 @@ impl Render for GamesView {
 			.as_ref()
 			.is_some_and(|t| launcher::find_tool(&t.app, "hammer").is_some());
 		let can_run = target.as_ref().is_some_and(|t| t.app.id != 0);
-		let theme = cx.theme().clone();
+		let loaded = model.games_loaded;
+		let refresh = cx.listener(|this: &mut Self, _: &ClickEvent, _, cx| {
+			this.model.read(cx).send(Command::RefreshGames)
+		});
 		v_flex()
 			.size_full()
-			.p_5()
-			.gap_4()
-			.child(page_header(t!("page.games").into_owned(), Some(status), cx))
-			.child(self.toolbar(cx))
 			.child(
-				v_flex()
-					.flex_1()
-					.min_h_0()
-					.child(DataTable::new(&self.table).header_row_height(px(32.))),
+				PageHeader::new(t!("page.games").into_owned())
+					.subtitle(status)
+					.refresh(t!("common.refresh").into_owned(), refresh)
+					.refreshing(!loaded),
 			)
+			.child(self.toolbar(cx))
+			.child(framed(&self.table, ROW_HEIGHT, cx))
 			.child(
-				h_flex()
-					.gap_2()
-					.child(
-						div()
-							.text_color(theme.muted_foreground)
-							.child(t!("games.options").into_owned()),
-					)
-					.child(div().flex_1().child(Input::new(&self.options).small()))
-					.child(
-						Button::new("run-game")
-							.icon(Icon::new(IconName::Play))
-							.label(t!("games.run_game"))
-							.small()
-							.primary()
-							.disabled(!can_run)
-							.on_click(cx.listener(|this, _, _, cx| this.run_game(cx))),
-					)
-					.child(
-						Button::new("run-hammer")
-							.label(t!("games.run_hammer"))
-							.small()
-							.outline()
-							.disabled(!has_hammer)
-							.on_click(cx.listener(|this, _, _, cx| this.run_hammer(cx))),
-					),
+				bottom_bar(cx).child(
+					h_flex()
+						.gap_2()
+						.child(
+							div()
+								.text_color(cx.theme().muted_foreground)
+								.child(t!("games.options").into_owned()),
+						)
+						.child(
+							div()
+								.flex_1()
+								.min_w_0()
+								.child(Input::new(&self.options).small()),
+						)
+						.child(
+							Button::new("run-game")
+								.icon(Icon::new(IconName::Play))
+								.label(t!("games.run_game"))
+								.small()
+								.success()
+								.disabled(!can_run)
+								.on_click(cx.listener(|this, _, _, cx| this.run_game(cx))),
+						)
+						.child(
+							Button::new("run-hammer")
+								.label(t!("games.run_hammer"))
+								.small()
+								.outline()
+								.disabled(!has_hammer)
+								.on_click(cx.listener(|this, _, _, cx| this.run_hammer(cx))),
+						),
+				),
 			)
 	}
 }

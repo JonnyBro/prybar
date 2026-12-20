@@ -4,10 +4,11 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::h_flex;
 use gpui_kit::component::table::{Column, ColumnSort, TableDelegate, TableState};
-use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::badge::{Badge, Tone};
 use jonny_rust_ui::theme::Mono;
 use prybar_core::engine::TaskState;
 use rust_i18n::t;
@@ -117,20 +118,29 @@ impl CompileTable {
 	}
 }
 
-fn status_look(status: Status, cx: &App) -> (String, Hsla) {
-	let theme = cx.theme();
+fn status_text(status: Status) -> String {
 	match status {
-		Status::None => (String::new(), theme.muted_foreground),
-		Status::Queued => (t!("compile.queued").into_owned(), theme.muted_foreground),
-		Status::Compiling => (t!("compile.compiling").into_owned(), theme.primary),
-		Status::Done => (t!("tasks.state_done").into_owned(), theme.success),
-		Status::Failed => (t!("tasks.state_failed").into_owned(), theme.danger),
-		Status::Cancelled => (
-			t!("tasks.state_cancelled").into_owned(),
-			theme.muted_foreground,
-		),
-		Status::Missing => (t!("compile.missing").into_owned(), theme.danger),
+		Status::None => return String::new(),
+		Status::Queued => t!("compile.queued"),
+		Status::Compiling => t!("compile.compiling"),
+		Status::Done => t!("tasks.state_done"),
+		Status::Failed => t!("tasks.state_failed"),
+		Status::Cancelled => t!("tasks.state_cancelled"),
+		Status::Missing => t!("compile.missing"),
 	}
+	.into_owned()
+}
+
+fn status_badge(status: Status) -> Option<Badge> {
+	let text = status_text(status);
+	Some(match status {
+		Status::None => return None,
+		Status::Queued | Status::Cancelled => Badge::new(Tone::Muted, text).hollow(),
+		Status::Compiling => Badge::new(Tone::Accent, text),
+		Status::Done => Badge::new(Tone::Success, text),
+		Status::Failed => Badge::new(Tone::Danger, text),
+		Status::Missing => Badge::new(Tone::Danger, text).hollow(),
+	})
 }
 
 impl Remembered for CompileTable {
@@ -240,14 +250,9 @@ impl TableDelegate for CompileTable {
 				.text_sm()
 				.child(file.display().to_string())
 				.into_any_element(),
-			_ => {
-				let (text, color) = status_look(self.status(&file, cx), cx);
-				div()
-					.text_sm()
-					.text_color(color)
-					.child(text)
-					.into_any_element()
-			}
+			_ => div()
+				.children(status_badge(self.status(&file, cx)))
+				.into_any_element(),
 		}
 	}
 
@@ -257,7 +262,7 @@ impl TableDelegate for CompileTable {
 		};
 		match col_ix {
 			FILE => file.display().to_string(),
-			STATUS => status_look(self.status(file, cx), cx).0,
+			STATUS => status_text(self.status(file, cx)),
 			_ => String::new(),
 		}
 	}
