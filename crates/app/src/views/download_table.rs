@@ -4,19 +4,17 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::table::{Column, ColumnSort, TableDelegate, TableState};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::badge::{Tone, dot};
+use jonny_rust_ui::theme::Mono;
 use prybar_core::engine::FoundItem;
 use rust_i18n::t;
 
-use super::columns::{Remembered, SavedWidths};
-use crate::theme::Mono;
+use super::columns::{PREVIEW_WIDTH, Remembered, SavedWidths, centered, preview};
 use crate::widgets::{format_date, format_size, missing_last};
-
-pub const ROW_HEIGHT: f32 = 36.;
-const PREVIEW_SIZE: f32 = 28.;
 
 const PREVIEW: usize = 0;
 const TITLE: usize = 1;
@@ -113,13 +111,21 @@ impl DownloadTable {
 	}
 }
 
-fn source_look(source: Source, cx: &App) -> (String, Hsla) {
-	let theme = cx.theme();
+fn source_text(source: Source) -> String {
 	match source {
-		Source::Cache => (t!("dl.from_cache").into_owned(), theme.success),
-		Source::Direct => (t!("dl.direct").into_owned(), theme.success),
-		Source::SteamCmd => (t!("dl.steamcmd").into_owned(), theme.foreground),
-		Source::Unavailable => (t!("dl.unavailable").into_owned(), theme.warning),
+		Source::Cache => t!("dl.from_cache"),
+		Source::Direct => t!("dl.direct"),
+		Source::SteamCmd => t!("dl.steamcmd"),
+		Source::Unavailable => t!("dl.unavailable"),
+	}
+	.into_owned()
+}
+
+fn source_tone(source: Source) -> Tone {
+	match source {
+		Source::Cache | Source::Direct => Tone::Success,
+		Source::SteamCmd => Tone::Neutral,
+		Source::Unavailable => Tone::Warning,
 	}
 }
 
@@ -128,6 +134,72 @@ impl Remembered for DownloadTable {
 
 	fn widths_mut(&mut self) -> &mut SavedWidths {
 		&mut self.widths
+	}
+}
+
+impl DownloadTable {
+	fn cell(&self, row_ix: usize, col_ix: usize, cx: &mut Context<TableState<Self>>) -> AnyElement {
+		let theme = cx.theme().clone();
+		let Some(row) = self.row(row_ix) else {
+			return div().into_any_element();
+		};
+		let details = &row.found.details;
+		let muted = theme.muted_foreground;
+		match col_ix {
+			PREVIEW => preview(self.previews.get(&details.id), cx),
+			TITLE => match &details.error {
+				Some(error) => div()
+					.truncate()
+					.text_sm()
+					.text_color(theme.danger)
+					.child(error.clone())
+					.into_any_element(),
+				None => div()
+					.truncate()
+					.child(details.title.clone())
+					.into_any_element(),
+			},
+			SIZE => div()
+				.w_full()
+				.text_right()
+				.whitespace_nowrap()
+				.child(row.size().map(format_size).unwrap_or_default())
+				.into_any_element(),
+			UPDATED => div()
+				.text_sm()
+				.text_color(muted)
+				.whitespace_nowrap()
+				.child(row.updated().map(format_date).unwrap_or_default())
+				.into_any_element(),
+			SOURCE if details.error.is_none() => {
+				// The text can be longer than the column, so there is no badge around it.
+				h_flex()
+					.w_full()
+					.min_w_0()
+					.gap_2()
+					.child(dot(source_tone(row.source), cx))
+					.child(div().min_w_0().truncate().child(source_text(row.source)))
+					.into_any_element()
+			}
+			COLLECTION => div()
+				.mono(cx)
+				.text_sm()
+				.text_color(muted)
+				.child(
+					row.found
+						.collection
+						.map(|c| c.to_string())
+						.unwrap_or_default(),
+				)
+				.into_any_element(),
+			ID => div()
+				.mono(cx)
+				.text_sm()
+				.text_color(muted)
+				.child(details.id.to_string())
+				.into_any_element(),
+			_ => div().into_any_element(),
+		}
 	}
 }
 
@@ -142,7 +214,9 @@ impl TableDelegate for DownloadTable {
 
 	fn column(&self, col_ix: usize, _: &App) -> Column {
 		let column = match col_ix {
-			PREVIEW => Column::new("preview", "").width(px(48.)).resizable(false),
+			PREVIEW => Column::new("preview", "")
+				.width(px(PREVIEW_WIDTH))
+				.resizable(false),
 			TITLE => Column::new("title", t!("dl.col_title"))
 				.width(px(380.))
 				.min_width(px(120.))
@@ -186,79 +260,10 @@ impl TableDelegate for DownloadTable {
 		_: &mut Window,
 		cx: &mut Context<TableState<Self>>,
 	) -> impl IntoElement {
-		let theme = cx.theme().clone();
-		let Some(row) = self.row(row_ix) else {
-			return div().into_any_element();
-		};
-		let details = &row.found.details;
-		let muted = theme.muted_foreground;
-		match col_ix {
-			PREVIEW => match self.previews.get(&details.id) {
-				Some(image) => img(image.clone())
-					.size(px(PREVIEW_SIZE))
-					.rounded(theme.radius)
-					.into_any_element(),
-				None => div()
-					.size(px(PREVIEW_SIZE))
-					.rounded(theme.radius)
-					.bg(theme.muted)
-					.into_any_element(),
-			},
-			TITLE => match &details.error {
-				Some(error) => div()
-					.truncate()
-					.text_sm()
-					.text_color(theme.danger)
-					.child(error.clone())
-					.into_any_element(),
-				None => div()
-					.truncate()
-					.child(details.title.clone())
-					.into_any_element(),
-			},
-			SIZE => div()
-				.w_full()
-				.text_right()
-				.whitespace_nowrap()
-				.child(row.size().map(format_size).unwrap_or_default())
-				.into_any_element(),
-			UPDATED => div()
-				.text_sm()
-				.text_color(muted)
-				.whitespace_nowrap()
-				.child(row.updated().map(format_date).unwrap_or_default())
-				.into_any_element(),
-			SOURCE if details.error.is_none() => {
-				let (text, color) = source_look(row.source, cx);
-				div()
-					.truncate()
-					.text_sm()
-					.text_color(color)
-					.child(text)
-					.into_any_element()
-			}
-			COLLECTION => div()
-				.mono(cx)
-				.text_sm()
-				.text_color(muted)
-				.child(
-					row.found
-						.collection
-						.map(|c| c.to_string())
-						.unwrap_or_default(),
-				)
-				.into_any_element(),
-			ID => div()
-				.mono(cx)
-				.text_sm()
-				.text_color(muted)
-				.child(details.id.to_string())
-				.into_any_element(),
-			_ => div().into_any_element(),
-		}
+		centered(self.cell(row_ix, col_ix, cx))
 	}
 
-	fn cell_text(&self, row_ix: usize, col_ix: usize, cx: &App) -> String {
+	fn cell_text(&self, row_ix: usize, col_ix: usize, _: &App) -> String {
 		let Some(row) = self.row(row_ix) else {
 			return String::new();
 		};
@@ -270,7 +275,7 @@ impl TableDelegate for DownloadTable {
 				.unwrap_or_else(|| details.title.clone()),
 			SIZE => row.size().map(format_size).unwrap_or_default(),
 			UPDATED => row.updated().map(format_date).unwrap_or_default(),
-			SOURCE => source_look(row.source, cx).0,
+			SOURCE => source_text(row.source),
 			COLLECTION => row
 				.found
 				.collection

@@ -1,3 +1,4 @@
+mod status_bar;
 mod tasks;
 
 use std::path::PathBuf;
@@ -8,24 +9,21 @@ use std::time::Duration;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::sidebar::{
-	Sidebar, SidebarCollapsible, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu,
-	SidebarMenuItem,
-};
-use gpui_kit::component::{
-	ActiveTheme, Disableable, Icon, IconName, Selectable, Sizable, StyledExt, WindowExt, h_flex,
-	v_flex,
-};
+use gpui_kit::component::{ActiveTheme, Disableable, Icon, IconName, Sizable, WindowExt, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::shell::{
+	app_icon, body, drop_highlight, nav_group, nav_item, sidebar, switcher,
+};
+use jonny_rust_ui::theme;
 use prybar_core::app_update::Release;
 use prybar_core::engine::{TaskKind, TaskSnapshot, TaskState};
 use prybar_core::{AppPaths, Command, Engine, Event, Settings};
 use rust_i18n::t;
 
-use crate::icons::AppIcon;
+use crate::icons::{APP_ICON, AppIcon};
 use crate::model::{EngineEvent, Model, TaskFinished};
-use crate::theme::Mono;
+use crate::ui_state::SavedBounds;
 use crate::views::{
 	compile::CompileView, download::DownloadView, game_files::GameFilesView,
 	game_files::InspectModel, game_files::OpenInPackage, games::GamesView, pack::PackView,
@@ -199,11 +197,7 @@ impl Shell {
 		window.on_window_should_close(cx, {
 			let model = model.downgrade();
 			move |window, cx| {
-				let bounds = crate::ui_state::SavedBounds::from_window(window.window_bounds());
-				let _ = model.update(cx, |model, _| {
-					model.ui.window = Some(bounds);
-					model.save_ui();
-				});
+				let _ = model.update(cx, |model, cx| save_window(model, window, cx));
 				true
 			}
 		});
@@ -240,7 +234,7 @@ impl Shell {
 			cx.observe(&model, |_, _, cx| cx.notify()),
 			cx.observe_window_appearance(window, |this, window, cx| {
 				let settings = this.model.read(cx).settings.clone();
-				crate::theme::apply(&settings, window, cx);
+				crate::apply_theme(&settings, window, cx);
 			}),
 		];
 
@@ -300,7 +294,7 @@ impl Shell {
 		match event {
 			Event::SettingsSaved(settings) => {
 				rust_i18n::set_locale(settings.language.locale());
-				crate::theme::apply(settings, window, cx);
+				crate::apply_theme(settings, window, cx);
 				window.refresh();
 			}
 			Event::SettingsSaveFailed(error) => {
@@ -383,11 +377,8 @@ impl Shell {
 
 	/// The new process must not find this one's socket and hand its start back.
 	fn restart(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-		let bounds = crate::ui_state::SavedBounds::from_window(window.window_bounds());
-		self.model.update(cx, |model, _| {
-			model.ui.window = Some(bounds);
-			model.save_ui();
-		});
+		self.model
+			.update(cx, |model, cx| save_window(model, window, cx));
 		crate::single_instance::release();
 		let started = prybar_core::app_update::current_exe()
 			.and_then(|exe| std::process::Command::new(exe).spawn());
@@ -488,17 +479,16 @@ impl Shell {
 		}
 	}
 
-	fn nav_item(&self, page: Page, cx: &mut Context<Self>) -> SidebarMenuItem {
-		SidebarMenuItem::new(page.label())
-			.icon(Icon::from(page.icon()))
-			.active(self.page == page)
+	fn nav_item(&self, page: Page, cx: &mut Context<Self>) -> AnyElement {
+		let active = self.page == page;
+		nav_item(page.key(), page.icon(), page.label(), active, cx)
 			.on_click(cx.listener(move |this, _, _, cx| this.set_page(page, cx)))
+			.into_any_element()
 	}
 
 	/// The game every page works with, and a menu to switch it.
-	fn game_switcher(&self, cx: &mut Context<Self>) -> impl IntoElement {
+	fn game_switcher(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
 		let model = self.model.read(cx);
-		let theme = cx.theme();
 		let (title, subtitle) = match &model.target {
 			Some(target) => (
 				target.app.name.clone(),
@@ -513,106 +503,45 @@ impl Shell {
 		let targets: Vec<_> = model.games.targets().collect();
 		let current = model.target.as_ref().map(|t| t.game_dir.clone());
 		let model = self.model.downgrade();
-		let header = SidebarHeader::new()
-			.w_full()
-			.child(
-				h_flex()
-					.w_full()
-					.gap_2()
-					.child(
-						Icon::from(AppIcon::Games)
-							.text_color(theme.primary)
-							.flex_shrink_0(),
-					)
-					.child(
-						v_flex()
-							.flex_1()
-							.min_w_0()
-							.child(div().truncate().font_semibold().child(title))
-							.child(
-								div()
-									.text_xs()
-									.mono(cx)
-									.text_color(theme.muted_foreground)
-									.truncate()
-									.child(subtitle),
-							),
-					)
-					.child(
-						Icon::new(IconName::ChevronsUpDown)
-							.small()
-							.text_color(theme.muted_foreground),
-					),
-			)
-			.dropdown_menu(move |mut menu, _, _| {
-				for target in &targets {
-					let label = format!(
-						"{}  ·  {}",
-						target.app.name,
-						crate::widgets::file_name(&target.game_dir)
-					);
-					let model = model.clone();
-					let chosen = target.clone();
-					menu = menu.item(
-						PopupMenuItem::new(label)
-							.checked(current.as_ref() == Some(&target.game_dir))
-							.on_click(move |_, _, cx| {
-								let chosen = chosen.clone();
-								let _ = model.update(cx, |m, cx| m.set_target(Some(chosen), cx));
-							}),
-					);
-				}
-				menu
-			});
-		v_flex().flex_1().min_w_0().child(header)
+		let icon = app_icon(APP_ICON, None, cx);
+		switcher(icon, title, subtitle, true, cx).dropdown_menu(move |mut menu, _, _| {
+			for target in &targets {
+				let label = format!(
+					"{} - {}",
+					target.app.name,
+					crate::widgets::file_name(&target.game_dir)
+				);
+				let model = model.clone();
+				let chosen = target.clone();
+				menu = menu.item(
+					PopupMenuItem::new(label)
+						.checked(current.as_ref() == Some(&target.game_dir))
+						.on_click(move |_, _, cx| {
+							let chosen = chosen.clone();
+							let _ = model.update(cx, |m, cx| m.set_target(Some(chosen), cx));
+						}),
+				);
+			}
+			menu
+		})
 	}
 
-	fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-		let version = prybar_core::VERSION;
-		let muted = cx.theme().muted_foreground;
-		Sidebar::new("sidebar")
-			.collapsible(SidebarCollapsible::None)
-			.w(px(230.))
-			.header(self.game_switcher(cx))
-			.child(
-				SidebarGroup::new(t!("nav.main")).child(
-					SidebarMenu::new().children(
-						Page::MAIN
-							.into_iter()
-							.map(|page| self.nav_item(page, cx))
-							.collect::<Vec<_>>(),
-					),
-				),
-			)
-			.footer(
-				SidebarFooter::new().p_0().child(
-					v_flex()
-						.w_full()
-						.gap_1()
-						.children(self.update_button(cx))
-						.child(
-							Button::new("nav-settings")
-								.icon(Icon::from(Page::Settings.icon()))
-								.label(Page::Settings.label())
-								.ghost()
-								.w_full()
-								.justify_start()
-								.selected(self.page == Page::Settings)
-								.on_click(
-									cx.listener(|this, _, _, cx| this.set_page(Page::Settings, cx)),
-								),
-						)
-						.child(
-							div()
-								.px_3()
-								.text_xs()
-								.mono(cx)
-								.text_color(muted)
-								.child(format!("Prybar {version}")),
-						),
-				),
-			)
+	fn sidebar(&self, cx: &mut Context<Self>) -> Div {
+		let pages = Page::MAIN.map(|page| self.nav_item(page, cx));
+		let footer = v_flex()
+			.gap_1()
+			.children(self.update_button(cx))
+			.child(self.nav_item(Page::Settings, cx));
+		let header = self.game_switcher(cx);
+		let tools = nav_group(t!("nav.main").into_owned(), pages, cx);
+		sidebar(header, [tools], footer, cx)
 	}
+}
+
+fn save_window(model: &mut Model, window: &Window, cx: &App) {
+	model.ui.window = Some(SavedBounds::from_window(window.window_bounds()));
+	model.ui.scale = theme::scale(cx);
+	model.save_ui();
 }
 
 fn has_qc(dir: &std::path::Path) -> bool {
@@ -638,26 +567,20 @@ impl Render for Shell {
 			Page::Download => self.download.clone().into_any_element(),
 			Page::Settings => self.settings.clone().into_any_element(),
 		};
-		let drop_tint = cx.theme().primary.opacity(0.08);
-		let drop_border = cx.theme().primary;
+		let sidebar = self.sidebar(cx);
+		let tasks_open = self.model.read(cx).ui.tasks_open;
 		v_flex()
 			.id("shell")
+			.relative()
 			.size_full()
-			.bg(cx.theme().background)
+			.bg(cx.theme().sidebar)
 			.text_color(cx.theme().foreground)
-			.drag_over::<ExternalPaths>(move |style, _, _, _| {
-				style.bg(drop_tint).border_2().border_color(drop_border)
-			})
 			.on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
 				this.open_paths(paths.paths().to_vec(), window, cx);
 			}))
-			.child(
-				h_flex()
-					.flex_1()
-					.min_h_0()
-					.child(self.sidebar(cx))
-					.child(div().flex_1().min_w_0().h_full().child(content)),
-			)
-			.child(self.tasks.clone())
+			.child(body(sidebar, content, cx))
+			.when(tasks_open, |this| this.child(self.tasks.clone()))
+			.child(self.status_bar(cx))
+			.child(drop_highlight(cx))
 	}
 }

@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 pub struct UiState {
 	/// Size and place of the window when it was last closed.
 	pub window: Option<SavedBounds>,
+	/// Text and control size, 1 is 100%.
+	pub scale: f32,
 	pub page: String,
 	pub tasks_open: bool,
 	pub compile: CompilePrefs,
@@ -25,6 +27,7 @@ impl Default for UiState {
 	fn default() -> Self {
 		Self {
 			window: None,
+			scale: 1.,
 			page: String::new(),
 			tasks_open: true,
 			compile: CompilePrefs::default(),

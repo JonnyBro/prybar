@@ -6,12 +6,19 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{ActiveTheme, Sizable, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::appearance::AppearanceSettings;
+use jonny_rust_ui::settings::{Section, Setting, SettingsPage, setting_group};
+use jonny_rust_ui::theme::{Appearance, Mode};
 use prybar_core::launcher;
 use prybar_core::settings::{Language, Theme};
 use rust_i18n::t;
 
+use crate::icons::AppIcon;
 use crate::model::Model;
-use crate::widgets::{self, choice, field, hint, page_header};
+use crate::widgets;
+
+/// Language names stay in their own language.
+const LANGUAGES: &[(&str, &str)] = &[("en", "English"), ("ru", "Русский")];
 
 /// Editor commands offered as presets; %f is the file, %l the line.
 const EDITORS: [&str; 6] = [
@@ -23,7 +30,27 @@ const EDITORS: [&str; 6] = [
 	"gedit +%l %f",
 ];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Category {
+	Look,
+	Tools,
+	App,
+}
+
+impl Category {
+	const ALL: [Self; 3] = [Self::Look, Self::Tools, Self::App];
+
+	fn section(self) -> Section {
+		match self {
+			Self::Look => Section::look(),
+			Self::Tools => Section::new(AppIcon::Tools, t!("set.tools").into_owned()),
+			Self::App => Section::app(),
+		}
+	}
+}
+
 pub struct SettingsView {
+	category: Category,
 	model: Entity<Model>,
 	environment: Entity<TextareaState>,
 	editor: Entity<InputState>,
@@ -69,6 +96,7 @@ impl SettingsView {
 			}),
 		];
 		Self {
+			category: Category::Look,
 			model,
 			environment,
 			editor,
@@ -76,23 +104,123 @@ impl SettingsView {
 		}
 	}
 
-	fn set_language(&mut self, language: Language, window: &mut Window, cx: &mut Context<Self>) {
+	fn set_language(
+		&mut self,
+		code: Option<&'static str>,
+		window: &mut Window,
+		cx: &mut Context<Self>,
+	) {
+		let language = match code {
+			Some("en") => Language::English,
+			Some("ru") => Language::Russian,
+			_ => Language::System,
+		};
 		rust_i18n::set_locale(language.locale());
 		self.model
 			.update(cx, |m, cx| m.update_settings(|s| s.language = language, cx));
 		window.refresh();
 	}
 
-	fn set_appearance(
-		&mut self,
-		change: impl FnOnce(&mut prybar_core::Settings),
-		window: &mut Window,
-		cx: &mut Context<Self>,
-	) {
-		self.model.update(cx, |m, cx| m.update_settings(change, cx));
-		let settings = self.model.read(cx).settings.clone();
-		crate::theme::apply(&settings, window, cx);
-		window.refresh();
+	fn set_appearance(&mut self, next: &Appearance, cx: &mut Context<Self>) {
+		self.model.update(cx, |m, cx| {
+			m.update_settings(
+				|s| {
+					s.theme = match next.mode {
+						Mode::System => Theme::System,
+						Mode::Dark => Theme::Dark,
+						Mode::Light => Theme::Light,
+					};
+					s.dark_scheme.clone_from(&next.dark_scheme);
+					s.light_scheme.clone_from(&next.light_scheme);
+				},
+				cx,
+			);
+		});
+	}
+
+	fn look(&self, cx: &mut Context<Self>) -> AppearanceSettings {
+		let settings = &self.model.read(cx).settings;
+		let language = match settings.language {
+			Language::System => None,
+			Language::English => Some("en"),
+			Language::Russian => Some("ru"),
+		};
+		let view = cx.entity().downgrade();
+		let for_language = view.clone();
+		AppearanceSettings::new(crate::appearance(settings), move |next, _, cx| {
+			let _ = view.update(cx, |this, cx| this.set_appearance(next, cx));
+		})
+		.languages(language, LANGUAGES, move |code, window, cx| {
+			let _ = for_language.update(cx, |this, cx| this.set_language(code, window, cx));
+		})
+	}
+
+	fn tools(&self, cx: &mut Context<Self>) -> Div {
+		let use_game_tools = self.model.read(cx).settings.use_game_tools;
+		let invalid = launcher::apply_environment_lines(
+			&mut Default::default(),
+			&self.environment.read(cx).value(),
+		);
+		let environment =
+			v_flex()
+				.gap_1p5()
+				.child(Textarea::new(&self.environment))
+				.when(!invalid.is_empty(), |this| {
+					this.child(div().text_sm().text_color(cx.theme().warning).child(
+						t!("set.environment_invalid", lines = invalid.join(", ")).into_owned(),
+					))
+				});
+		let packers = Checkbox::new("use-game-tools")
+			.label(t!("set.use_game_tools").into_owned())
+			.checked(use_game_tools)
+			.on_click(cx.listener(|this, checked: &bool, _, cx| {
+				let checked = *checked;
+				this.model.update(cx, |m, cx| {
+					m.update_settings(|s| s.use_game_tools = checked, cx)
+				});
+			}));
+		let editor = h_flex()
+			.gap_2()
+			.child(div().flex_1().child(Input::new(&self.editor).small()))
+			.child(self.editor_presets());
+		setting_group(
+			None,
+			[
+				Setting::new(t!("set.proton"), h_flex().child(self.proton_button(cx)))
+					.hint(t!("set.proton_hint"))
+					.into_any_element(),
+				Setting::new(t!("set.environment"), environment)
+					.hint(t!("set.environment_hint"))
+					.into_any_element(),
+				Setting::new(t!("set.packers"), packers)
+					.hint(t!("set.use_game_tools_hint"))
+					.into_any_element(),
+				Setting::new(t!("set.editor"), editor)
+					.hint(t!("set.editor_hint"))
+					.into_any_element(),
+			],
+		)
+	}
+
+	fn app(&self, cx: &mut Context<Self>) -> Div {
+		let updates = Checkbox::new("check-updates")
+			.label(t!("set.check_updates").into_owned())
+			.checked(!self.model.read(cx).settings.skip_update_check)
+			.on_click(cx.listener(|this, checked: &bool, _, cx| {
+				let skip = !*checked;
+				this.model.update(cx, |m, cx| {
+					m.update_settings(|s| s.skip_update_check = skip, cx)
+				});
+			}));
+		setting_group(
+			None,
+			[
+				Setting::new(t!("set.updates"), updates).into_any_element(),
+				Setting::new(t!("set.desktop"), self.desktop_buttons(cx))
+					.hint(t!("set.desktop_hint"))
+					.into_any_element(),
+			],
+		)
 	}
 
 	fn desktop_buttons(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -144,108 +272,6 @@ impl SettingsView {
 						.on_click(cx.listener(run(false))),
 				)
 			})
-			.into_any_element()
-	}
-
-	/// A card per scheme of one mode, drawn in its own colors.
-	fn scheme_picker(&self, dark: bool, cx: &mut Context<Self>) -> AnyElement {
-		let theme = cx.theme().clone();
-		let settings = &self.model.read(cx).settings;
-		let (current, default) = if dark {
-			(settings.dark_scheme.as_str(), crate::theme::DEFAULT_DARK)
-		} else {
-			(settings.light_scheme.as_str(), crate::theme::DEFAULT_LIGHT)
-		};
-		let current = if current.is_empty() { default } else { current };
-		let mode = settings.theme;
-		let cards = crate::theme::schemes()
-			.iter()
-			.filter(|s| s.dark == dark)
-			.enumerate()
-			.map(|(ix, scheme)| {
-				let selected = scheme.name == current;
-				// The scheme of the other mode is remembered, shown fainter.
-				let in_use = selected
-					&& match mode {
-						Theme::System => true,
-						Theme::Dark => dark,
-						Theme::Light => !dark,
-					};
-				let label = if scheme.name == default {
-					t!("set.scheme_default").into_owned()
-				} else {
-					scheme.name.clone()
-				};
-				let name = scheme.name.clone();
-				let line = |width: f32| {
-					div()
-						.h(px(4.))
-						.w(px(width))
-						.rounded_full()
-						.bg(scheme.foreground.opacity(0.6))
-				};
-				v_flex()
-					.id((if dark { "dark-scheme" } else { "light-scheme" }, ix))
-					.w(px(150.))
-					.gap_1()
-					.p_1()
-					.rounded(theme.radius_lg)
-					.border_2()
-					.border_color(if in_use {
-						theme.primary
-					} else if selected {
-						theme.muted_foreground.opacity(0.4)
-					} else {
-						theme.transparent
-					})
-					.cursor_pointer()
-					.hover(|s| s.bg(theme.list_hover))
-					.on_click(cx.listener(move |this, _, window, cx| {
-						let name = name.clone();
-						this.set_appearance(
-							|s| {
-								if dark {
-									s.dark_scheme = name;
-								} else {
-									s.light_scheme = name;
-								}
-							},
-							window,
-							cx,
-						);
-					}))
-					.child(
-						h_flex()
-							.h(px(64.))
-							.rounded(theme.radius)
-							.overflow_hidden()
-							.border_1()
-							.border_color(theme.border)
-							.bg(scheme.background)
-							.child(div().w(px(36.)).h_full().bg(scheme.surface))
-							.child(
-								v_flex()
-									.flex_1()
-									.p_2()
-									.gap_1p5()
-									.child(line(70.))
-									.child(line(50.))
-									.child(
-										div()
-											.mt_1()
-											.h(px(12.))
-											.w(px(40.))
-											.rounded(px(3.))
-											.bg(scheme.accent),
-									),
-							),
-					)
-					.child(div().px_1().text_sm().truncate().child(label))
-			});
-		h_flex()
-			.gap_2()
-			.flex_wrap()
-			.children(cards)
 			.into_any_element()
 	}
 
@@ -331,141 +357,27 @@ impl SettingsView {
 }
 
 impl Render for SettingsView {
-	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let settings = self.model.read(cx).settings.clone();
-		let invalid = launcher::apply_environment_lines(
-			&mut Default::default(),
-			&self.environment.read(cx).value(),
-		);
-
-		let languages = h_flex().gap_1().children(
-			[
-				(
-					"lang-system",
-					Language::System,
-					t!("set.language_system").into_owned(),
-				),
-				// Language names stay in their own language.
-				("lang-en", Language::English, "English".to_owned()),
-				("lang-ru", Language::Russian, "Русский".to_owned()),
-			]
-			.into_iter()
-			.map(|(id, value, label)| {
-				choice(id, label, settings.language == value).on_click(
-					cx.listener(move |this, _, window, cx| this.set_language(value, window, cx)),
-				)
-			}),
-		);
-		let themes = h_flex().gap_1().children(
-			[
-				("theme-system", Theme::System, t!("set.theme_system")),
-				("theme-dark", Theme::Dark, t!("set.theme_dark")),
-				("theme-light", Theme::Light, t!("set.theme_light")),
-			]
-			.into_iter()
-			.map(|(id, value, label)| {
-				choice(id, label.into_owned(), settings.theme == value).on_click(cx.listener(
-					move |this, _, window, cx| this.set_appearance(|s| s.theme = value, window, cx),
-				))
-			}),
-		);
-
-		let desktop = self.desktop_buttons(cx);
-		let section = |title: String| div().pt_2().font_weight(FontWeight::SEMIBOLD).child(title);
-		v_flex()
-			.id("settings")
-			.size_full()
-			.overflow_y_scroll()
-			.p_5()
-			.gap_4()
-			.child(page_header(t!("page.settings").into_owned(), None, cx))
-			.child(section(t!("set.appearance").into_owned()))
-			.child(field(t!("set.language").into_owned(), languages, cx))
-			.child(field(t!("set.theme").into_owned(), themes, cx))
-			.child(scheme_row(
-				t!("set.dark_scheme").into_owned(),
-				self.scheme_picker(true, cx),
-				cx,
-			))
-			.child(scheme_row(
-				t!("set.light_scheme").into_owned(),
-				self.scheme_picker(false, cx),
-				cx,
-			))
-			.child(section(t!("set.tools").into_owned()))
-			.child(field(
-				t!("set.proton").into_owned(),
-				self.proton_button(cx),
-				cx,
-			))
-			.child(hint(t!("set.proton_hint"), cx))
-			.child(field(
-				t!("set.environment").into_owned(),
-				Textarea::new(&self.environment),
-				cx,
-			))
-			.child(hint(t!("set.environment_hint"), cx))
-			.child(field(
-				t!("set.packers").into_owned(),
-				Checkbox::new("use-game-tools")
-					.label(t!("set.use_game_tools").into_owned())
-					.checked(settings.use_game_tools)
-					.on_click(cx.listener(|this, checked: &bool, _, cx| {
-						let checked = *checked;
-						this.model.update(cx, |m, cx| {
-							m.update_settings(|s| s.use_game_tools = checked, cx)
-						});
-					})),
-				cx,
-			))
-			.child(hint(t!("set.use_game_tools_hint"), cx))
-			.when(!invalid.is_empty(), |this| {
-				this.child(
-					div().text_sm().text_color(cx.theme().warning).child(
-						t!("set.environment_invalid", lines = invalid.join(", ")).into_owned(),
-					),
-				)
-			})
-			.child(field(
-				t!("set.editor").into_owned(),
-				h_flex()
-					.gap_2()
-					.child(div().flex_1().child(Input::new(&self.editor).small()))
-					.child(self.editor_presets()),
-				cx,
-			))
-			.child(hint(t!("set.editor_hint"), cx))
-			.child(section(t!("set.app").into_owned()))
-			.child(field(
-				t!("set.updates").into_owned(),
-				Checkbox::new("check-updates")
-					.label(t!("set.check_updates").into_owned())
-					.checked(!settings.skip_update_check)
-					.on_click(cx.listener(|this, checked: &bool, _, cx| {
-						let skip = !*checked;
-						this.model.update(cx, |m, cx| {
-							m.update_settings(|s| s.skip_update_check = skip, cx)
-						});
-					})),
-				cx,
-			))
-			.child(field(t!("set.desktop").into_owned(), desktop, cx))
-			.child(hint(t!("set.desktop_hint"), cx))
-	}
-}
-
-/// Like `field`, with the label at the top: the cards wrap over several rows.
-fn scheme_row(label: String, picker: AnyElement, cx: &App) -> Div {
-	h_flex()
-		.gap_4()
-		.items_start()
-		.child(
-			div()
-				.w(px(180.))
-				.pt_1()
-				.flex_shrink_0()
-				.text_color(cx.theme().muted_foreground)
-				.child(label),
+	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let content = match self.category {
+			Category::Look => self.look(cx).into_any_element(),
+			Category::Tools => self.tools(cx).into_any_element(),
+			Category::App => self.app(cx).into_any_element(),
+		};
+		let active = Category::ALL
+			.iter()
+			.position(|c| *c == self.category)
+			.unwrap_or(0);
+		let view = cx.entity().downgrade();
+		SettingsPage::new(
+			Category::ALL.map(Category::section),
+			active,
+			content,
+			move |ix, _, cx| {
+				let _ = view.update(cx, |this, cx| {
+					this.category = Category::ALL[ix];
+					cx.notify();
+				});
+			},
 		)
-		.child(div().flex_1().min_w_0().child(picker))
+	}
 }

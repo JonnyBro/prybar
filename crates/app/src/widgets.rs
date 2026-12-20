@@ -1,12 +1,13 @@
-//! Pieces every page builds with: rows, choices, path fields, opening files.
+//! Pieces every page builds with: texts, path fields, opening files.
 
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme, Selectable, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::table::table_frame;
 use rust_i18n::t;
 
 use prybar_core::Command;
@@ -14,39 +15,39 @@ use prybar_core::inspect::ModelSource;
 
 use crate::model::{Link, Model};
 
-/// A page's heading and the line under it.
-pub fn page_header(title: String, subtitle: Option<String>, cx: &App) -> Div {
-	v_flex()
-		.gap_1()
-		.child(
-			div()
-				.text_xl()
-				.font_weight(FontWeight::SEMIBOLD)
-				.child(title),
-		)
-		.when_some(subtitle, |this, subtitle| {
-			this.child(
-				div()
-					.text_sm()
-					.text_color(cx.theme().muted_foreground)
-					.child(subtitle),
-			)
-		})
+/// What a page is for, under its header. `PageHeader`'s subtitle cuts long text.
+pub fn intro(text: impl Into<SharedString>, cx: &App) -> Div {
+	hint(text, cx).flex_shrink_0().px_5().pb_3().mt(rems(-0.5))
 }
 
-/// A label on the left, its control on the right.
-pub fn field(label: String, control: impl IntoElement, cx: &App) -> Div {
-	h_flex()
-		.gap_4()
-		.items_center()
-		.child(
-			div()
-				.w(px(180.))
-				.flex_shrink_0()
-				.text_color(cx.theme().muted_foreground)
-				.child(label),
-		)
-		.child(div().flex_1().min_w_0().child(control))
+/// What keeps a page from working, such as a missing tool.
+pub fn warning(text: impl Into<SharedString>, cx: &App) -> Div {
+	hint(text, cx)
+		.flex_shrink_0()
+		.px_5()
+		.pb_3()
+		.text_color(cx.theme().warning)
+}
+
+/// The settings and buttons under a page's table.
+pub fn bottom_bar(cx: &App) -> Div {
+	v_flex()
+		.flex_shrink_0()
+		.gap_2()
+		.px_5()
+		.py_3()
+		.border_t_1()
+		.border_color(cx.theme().border)
+}
+
+/// Details next to a table; gets narrower with the window.
+pub fn side_pane(content: impl IntoElement, cx: &App) -> Div {
+	table_frame(cx)
+		.ml_0()
+		.w(relative(0.45))
+		.max_w(rems(30.))
+		.flex_shrink_0()
+		.child(content)
 }
 
 pub fn hint(text: impl Into<SharedString>, cx: &App) -> Div {
@@ -73,15 +74,6 @@ pub fn empty_state(text: impl Into<SharedString>, cx: &App) -> AnyElement {
 				.child(text.into()),
 		)
 		.into_any_element()
-}
-
-/// One button of a group where one is selected.
-pub fn choice(id: impl Into<ElementId>, label: impl Into<SharedString>, selected: bool) -> Button {
-	Button::new(id)
-		.label(label)
-		.small()
-		.outline()
-		.selected(selected)
 }
 
 /// An input with a Browse button.

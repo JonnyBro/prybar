@@ -8,11 +8,12 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Icon, IconName, Sizable, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::badge::{Badge, Tone};
+use jonny_rust_ui::theme::Mono;
 use prybar_core::steam::{App as SteamApp, Platform};
 use rust_i18n::t;
 
-use super::columns::{Remembered, SavedWidths};
-use crate::theme::Mono;
+use super::columns::{Remembered, SavedWidths, centered};
 use crate::widgets::file_name;
 
 const NAME: usize = 0;
@@ -127,59 +128,8 @@ impl Remembered for GamesTable {
 	}
 }
 
-impl TableDelegate for GamesTable {
-	fn columns_count(&self, _: &App) -> usize {
-		6
-	}
-
-	fn rows_count(&self, _: &App) -> usize {
-		self.rows.len()
-	}
-
-	fn column(&self, col_ix: usize, _: &App) -> Column {
-		let column = match col_ix {
-			NAME => Column::new("name", t!("games.col_game"))
-				.width(px(300.))
-				.min_width(px(120.))
-				.sortable(),
-			ID => Column::new("id", t!("games.col_id"))
-				.width(px(90.))
-				.sortable(),
-			BUILD => Column::new("build", t!("games.col_build"))
-				.width(px(90.))
-				.sortable(),
-			PROTON => Column::new("proton", t!("games.col_proton"))
-				.width(px(190.))
-				.sortable(),
-			TOOLS => Column::new("tools", t!("games.col_tools"))
-				.width(px(90.))
-				.sortable(),
-			_ => Column::new("location", t!("games.col_location"))
-				.width(px(520.))
-				.sortable(),
-		};
-		self.widths.apply(col_ix, column)
-	}
-
-	fn perform_sort(
-		&mut self,
-		col_ix: usize,
-		sort: ColumnSort,
-		_: &mut Window,
-		cx: &mut Context<TableState<Self>>,
-	) {
-		self.sort = Some((col_ix, sort));
-		self.build_rows();
-		cx.notify();
-	}
-
-	fn render_td(
-		&mut self,
-		row_ix: usize,
-		col_ix: usize,
-		_: &mut Window,
-		cx: &mut Context<TableState<Self>>,
-	) -> impl IntoElement {
+impl GamesTable {
+	fn cell(&self, row_ix: usize, col_ix: usize, cx: &mut Context<TableState<Self>>) -> AnyElement {
 		let theme = cx.theme().clone();
 		let Some(row) = self.rows.get(row_ix).copied() else {
 			return div().into_any_element();
@@ -263,10 +213,13 @@ impl TableDelegate for GamesTable {
 					|| t!("games.tools_missing_tip").into_owned(),
 					|p| p.display().to_string(),
 				);
+				let badge = match app.tools_path {
+					Some(_) => Badge::new(Tone::Success, tools(app)),
+					None => Badge::new(Tone::Muted, tools(app)).hollow(),
+				};
 				div()
 					.id(("game-tools", row_ix))
-					.text_color(color)
-					.child(tools(app))
+					.child(badge)
 					.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
 					.into_any_element()
 			}
@@ -278,6 +231,63 @@ impl TableDelegate for GamesTable {
 				.child(app.install_path.display().to_string())
 				.into_any_element(),
 		}
+	}
+}
+
+impl TableDelegate for GamesTable {
+	fn columns_count(&self, _: &App) -> usize {
+		6
+	}
+
+	fn rows_count(&self, _: &App) -> usize {
+		self.rows.len()
+	}
+
+	fn column(&self, col_ix: usize, _: &App) -> Column {
+		let column = match col_ix {
+			NAME => Column::new("name", t!("games.col_game"))
+				.width(px(300.))
+				.min_width(px(120.))
+				.sortable(),
+			ID => Column::new("id", t!("games.col_id"))
+				.width(px(90.))
+				.sortable(),
+			BUILD => Column::new("build", t!("games.col_build"))
+				.width(px(90.))
+				.sortable(),
+			PROTON => Column::new("proton", t!("games.col_proton"))
+				.width(px(190.))
+				.sortable(),
+			TOOLS => Column::new("tools", t!("games.col_tools"))
+				.width(px(100.))
+				.sortable(),
+			_ => Column::new("location", t!("games.col_location"))
+				.width(px(520.))
+				.sortable(),
+		};
+		self.widths.apply(col_ix, column)
+	}
+
+	fn perform_sort(
+		&mut self,
+		col_ix: usize,
+		sort: ColumnSort,
+		_: &mut Window,
+		cx: &mut Context<TableState<Self>>,
+	) {
+		self.sort = Some((col_ix, sort));
+		self.build_rows();
+		cx.notify();
+	}
+
+	fn render_td(
+		&mut self,
+		row_ix: usize,
+		col_ix: usize,
+		_: &mut Window,
+		cx: &mut Context<TableState<Self>>,
+	) -> impl IntoElement {
+		centered(self.cell(row_ix, col_ix, cx))
 	}
 
 	fn cell_text(&self, row_ix: usize, col_ix: usize, _: &App) -> String {

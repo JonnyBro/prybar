@@ -16,14 +16,22 @@ icon_assets!(
 		ListTodo,
 		Package,
 		PackageOpen,
-		RefreshCw
+		RefreshCw,
+		Wrench
 	]
 );
+
+/// Served by `AppAssets` next to the icons.
+pub const APP_ICON: &str = "prybar.svg";
 
 pub struct AppAssets;
 
 impl AssetSource for AppAssets {
 	fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+		if path == APP_ICON {
+			let svg = include_bytes!("../assets/desktop/prybar.svg");
+			return Ok(Some(Cow::Borrowed(svg)));
+		}
 		match ExtraIcons.load(path)? {
 			Some(bytes) => Ok(Some(bytes)),
 			None => Assets.load(path),
@@ -51,6 +59,7 @@ pub enum AppIcon {
 	Download,
 	Tasks,
 	Settings,
+	Tools,
 }
 
 impl AppIcon {
@@ -66,6 +75,7 @@ impl AppIcon {
 			Self::Download => IconName::Download,
 			Self::Tasks => IconName::ListTodo,
 			Self::Settings => IconName::Settings,
+			Self::Tools => IconName::Wrench,
 		}
 	}
 }

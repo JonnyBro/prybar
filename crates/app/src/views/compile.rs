@@ -8,23 +8,25 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::table::{DataTable, TableEvent, TableState};
-use gpui_kit::component::{
-	ActiveTheme, Disableable, Icon, IconName, Sizable, WindowExt, h_flex, v_flex,
-};
+use gpui_kit::component::table::{TableEvent, TableState};
+use gpui_kit::component::{Disableable, Icon, IconName, Sizable, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::page::{PageHeader, toolbar};
+use jonny_rust_ui::settings::{Setting, segments};
 use prybar_core::engine::{CompileOutput, TaskKind, TaskState};
 use prybar_core::watch::Watcher;
 use prybar_core::{Command, launcher, studiomdl};
 use rust_i18n::t;
 
+use crate::icons::AppIcon;
 use crate::model::Model;
 use crate::ui_state::OutputMode;
 use crate::widgets::{
-	self, PickOptions, browse_button, choice, field, hint, page_header, path_row,
+	self, PickOptions, bottom_bar, browse_button, hint, intro, path_row, warning,
 };
 
+use super::columns::{ROW_HEIGHT, framed, framed_text};
 use super::compile_table::CompileTable;
 
 pub struct CompileView {
@@ -422,10 +424,8 @@ impl Render for CompileView {
 		let compiling = model.tasks.iter().any(|t| {
 			t.snapshot.kind == TaskKind::Compile && t.snapshot.state == TaskState::Running
 		});
-		let theme = cx.theme().clone();
 
-		let list_actions = h_flex()
-			.gap_2()
+		let list_actions = toolbar()
 			.child(
 				Button::new("qc-add")
 					.icon(Icon::new(IconName::Plus))
@@ -479,59 +479,35 @@ impl Render for CompileView {
 					.on_click(cx.listener(|this, _, _, cx| this.clear(cx))),
 			);
 
-		let list: AnyElement = if count == 0 {
-			div()
-				.flex_1()
-				.flex()
-				.items_center()
-				.justify_center()
-				.text_color(theme.muted_foreground)
-				.child(t!("compile.empty").into_owned())
-				.into_any_element()
+		let list = if count == 0 {
+			framed_text(t!("compile.empty").into_owned(), cx)
 		} else {
-			DataTable::new(&self.table)
-				.header_row_height(px(32.))
-				.into_any_element()
+			framed(&self.table, ROW_HEIGHT, cx)
 		};
 
+		const OUTPUTS: [OutputMode; 3] = [
+			OutputMode::Beside,
+			OutputMode::Subfolder,
+			OutputMode::Folder,
+		];
+		let pick_output = cx.listener(|this: &mut Self, ix: &usize, _, cx| {
+			this.set_output(OUTPUTS[*ix], cx);
+		});
 		let output = v_flex()
 			.gap_2()
-			.child(
-				h_flex()
-					.gap_1()
-					.child(
-						choice(
-							"out-game",
-							t!("compile.out_game"),
-							prefs.output == OutputMode::Beside,
-						)
-						.on_click(
-							cx.listener(|this, _, _, cx| this.set_output(OutputMode::Beside, cx)),
-						),
-					)
-					.child(
-						choice(
-							"out-sub",
-							t!("compile.out_subfolder"),
-							prefs.output == OutputMode::Subfolder,
-						)
-						.on_click(
-							cx.listener(|this, _, _, cx| {
-								this.set_output(OutputMode::Subfolder, cx)
-							}),
-						),
-					)
-					.child(
-						choice(
-							"out-folder",
-							t!("compile.out_folder"),
-							prefs.output == OutputMode::Folder,
-						)
-						.on_click(
-							cx.listener(|this, _, _, cx| this.set_output(OutputMode::Folder, cx)),
-						),
-					),
-			)
+			.child(segments(
+				"compile-output",
+				[
+					t!("compile.out_game").into_owned(),
+					t!("compile.out_subfolder").into_owned(),
+					t!("compile.out_folder").into_owned(),
+				],
+				OUTPUTS
+					.iter()
+					.position(|mode| *mode == prefs.output)
+					.unwrap_or(0),
+				move |ix, window, cx| pick_output(&ix, window, cx),
+			))
 			.when(prefs.output == OutputMode::Subfolder, |this| {
 				this.child(Input::new(&self.subfolder).small())
 			})
@@ -572,107 +548,89 @@ impl Render for CompileView {
 			.child(div().flex_1().child(Input::new(&self.extra).small()));
 
 		let selected_file = self.current.clone();
-		v_flex()
-			.size_full()
-			.p_5()
-			.gap_4()
-			.child(page_header(
-				t!("page.compile").into_owned(),
-				Some(t!("compile.subtitle").into_owned()),
-				cx,
-			))
-			.when(no_studiomdl, |this| {
+		let view_after = h_flex()
+			.gap_2()
+			.child(
+				Checkbox::new("view-after")
+					.label(t!("compile.view_after").into_owned())
+					.checked(prefs.view_after)
+					.on_click(cx.listener(|this, checked: &bool, _, cx| {
+						let checked = *checked;
+						this.model
+							.update(cx, |m, _| m.ui.compile.view_after = checked);
+						cx.notify();
+					})),
+			)
+			.child(hint(t!("compile.view_after_hint"), cx).flex_1().min_w_0())
+			.child(
+				Button::new("compile-view")
+					.icon(Icon::from(AppIcon::View))
+					.label(t!("compile.open_hlmv"))
+					.small()
+					.outline()
+					.disabled(selected_file.is_none())
+					.on_click(cx.listener(move |this, _, window, cx| {
+						if let Some(file) = &selected_file {
+							this.view_compiled(file, window, cx);
+						}
+					})),
+			);
+		let watch = h_flex()
+			.gap_2()
+			.child(
+				Switch::new("watch")
+					.label(t!("compile.watch").into_owned())
+					.checked(prefs.watch)
+					.on_click(cx.listener(|this, checked: &bool, window, cx| {
+						this.set_watch(*checked, window, cx);
+					})),
+			)
+			.child(hint(t!("compile.watch_hint"), cx).flex_1().min_w_0());
+		// One group, so it stays at the right edge when the toolbar wraps.
+		let compile_actions = h_flex()
+			.ml_auto()
+			.gap_2()
+			.when(compiling || queued, |this| {
 				this.child(
-					div()
-						.text_sm()
-						.text_color(theme.warning)
-						.child(t!("compile.no_studiomdl", name = game_name).into_owned()),
+					Button::new("compile-cancel")
+						.label(t!("common.cancel"))
+						.small()
+						.danger()
+						.on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
 				)
 			})
-			.child(list_actions)
-			.child(v_flex().flex_1().min_h_0().child(list))
-			.child(field(t!("compile.output").into_owned(), output, cx))
-			.child(field(t!("compile.options").into_owned(), options, cx))
-			.child(field(
-				String::new(),
-				h_flex()
-					.gap_2()
-					.child(
-						Checkbox::new("view-after")
-							.label(t!("compile.view_after").into_owned())
-							.checked(prefs.view_after)
-							.on_click(cx.listener(|this, checked: &bool, _, cx| {
-								let checked = *checked;
-								this.model
-									.update(cx, |m, _| m.ui.compile.view_after = checked);
-								cx.notify();
-							})),
-					)
-					.child(hint(t!("compile.view_after_hint"), cx)),
-				cx,
-			))
-			.child(field(
-				String::new(),
-				h_flex()
-					.gap_2()
-					.child(
-						Switch::new("watch")
-							.label(t!("compile.watch").into_owned())
-							.checked(prefs.watch)
-							.on_click(cx.listener(|this, checked: &bool, window, cx| {
-								this.set_watch(*checked, window, cx);
-							})),
-					)
-					.child(hint(t!("compile.watch_hint"), cx)),
-				cx,
-			))
 			.child(
-				h_flex()
-					.gap_2()
-					.child(
-						Button::new("compile-all")
-							.icon(Icon::from(crate::icons::AppIcon::Compile))
-							.label(t!("compile.all"))
-							.small()
-							.primary()
-							.disabled(count == 0 || compiling)
-							.on_click(
-								cx.listener(|this, _, window, cx| this.compile(false, window, cx)),
-							),
-					)
-					.child(
-						Button::new("compile-selected")
-							.label(t!("compile.selected"))
-							.small()
-							.outline()
-							.disabled(picked == 0 || compiling)
-							.on_click(
-								cx.listener(|this, _, window, cx| this.compile(true, window, cx)),
-							),
-					)
-					.child(
-						Button::new("compile-view")
-							.icon(Icon::from(crate::icons::AppIcon::View))
-							.label(t!("compile.open_hlmv"))
-							.small()
-							.outline()
-							.disabled(selected_file.is_none())
-							.on_click(cx.listener(move |this, _, window, cx| {
-								if let Some(file) = &selected_file {
-									this.view_compiled(file, window, cx);
-								}
-							})),
-					)
-					.child(div().flex_1())
-					.when(compiling || queued, |this| {
-						this.child(
-							Button::new("compile-cancel")
-								.label(t!("common.cancel"))
-								.small()
-								.danger()
-								.on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
-						)
-					}),
+				Button::new("compile-selected")
+					.label(t!("compile.selected"))
+					.small()
+					.outline()
+					.disabled(picked == 0 || compiling)
+					.on_click(cx.listener(|this, _, window, cx| this.compile(true, window, cx))),
+			)
+			.child(
+				Button::new("compile-all")
+					.icon(Icon::from(AppIcon::Compile))
+					.label(t!("compile.all"))
+					.small()
+					.primary()
+					.disabled(count == 0 || compiling)
+					.on_click(cx.listener(|this, _, window, cx| this.compile(false, window, cx))),
+			);
+		v_flex()
+			.size_full()
+			.child(PageHeader::new(t!("page.compile").into_owned()))
+			.child(intro(t!("compile.subtitle"), cx))
+			.when(no_studiomdl, |this| {
+				this.child(warning(t!("compile.no_studiomdl", name = game_name), cx))
+			})
+			.child(list_actions.child(compile_actions))
+			.child(list)
+			.child(
+				bottom_bar(cx)
+					.child(Setting::new(t!("compile.output"), output))
+					.child(Setting::new(t!("compile.options"), options))
+					.child(Setting::new("", view_after))
+					.child(Setting::new("", watch)),
 			)
 	}
 }

@@ -4,21 +4,23 @@ use std::sync::Arc;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::table::{DataTable, TableEvent, TableState};
-use gpui_kit::component::{
-	ActiveTheme, Disableable, Icon, IconName, Sizable, Size, WindowExt, h_flex, v_flex,
-};
+use gpui_kit::component::table::{TableEvent, TableState};
+use gpui_kit::component::{Disableable, Icon, IconName, Sizable, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::page::{PageHeader, toolbar};
+use jonny_rust_ui::settings::Setting;
 use prybar_core::engine::{Event, RequestId, TaskKind, TaskState};
 use prybar_core::workshop::item_url;
 use prybar_core::{Command, launcher};
 use rust_i18n::t;
 
+use crate::icons::AppIcon;
 use crate::model::{EngineEvent, Model};
-use crate::widgets::{self, browse_button, field, page_header, path_row};
+use crate::widgets::{self, bottom_bar, browse_button, intro, path_row, warning};
 
-use super::workshop_table::{self, WorkshopTable};
+use super::columns::{PREVIEW_ROW_HEIGHT, framed, framed_text};
+use super::workshop_table::WorkshopTable;
 
 pub struct WorkshopView {
 	model: Entity<Model>,
@@ -218,7 +220,6 @@ impl WorkshopView {
 impl Render for WorkshopView {
 	fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let model = self.model.read(cx);
-		let theme = cx.theme().clone();
 		let target = model.target.clone();
 		let no_gmpublish = target
 			.as_ref()
@@ -234,20 +235,10 @@ impl Render for WorkshopView {
 		let icon = self.icon.clone();
 		let count = self.table.read(cx).delegate().rows.len();
 
-		let list: AnyElement = if count == 0 {
-			div()
-				.flex_1()
-				.flex()
-				.items_center()
-				.justify_center()
-				.text_color(theme.muted_foreground)
-				.child(t!("ws.empty").into_owned())
-				.into_any_element()
+		let list = if count == 0 {
+			framed_text(t!("ws.empty").into_owned(), cx)
 		} else {
-			DataTable::new(&self.table)
-				.with_size(Size::Size(px(workshop_table::ROW_HEIGHT)))
-				.header_row_height(px(32.))
-				.into_any_element()
+			framed(&self.table, PREVIEW_ROW_HEIGHT, cx)
 		};
 
 		let content_browse = Button::new("ws-content-browse")
@@ -272,41 +263,28 @@ impl Render for WorkshopView {
 				)
 			});
 
+		let mut header = PageHeader::new(t!("page.workshop").into_owned());
+		if !no_gmpublish {
+			let refresh = cx.listener(|this: &mut Self, _: &ClickEvent, _, cx| this.refresh(cx));
+			header = header
+				.refresh(t!("common.refresh").into_owned(), refresh)
+				.refreshing(busy);
+		}
 		v_flex()
 			.size_full()
-			.p_5()
-			.gap_3()
-			.child(page_header(
-				t!("page.workshop").into_owned(),
-				Some(t!("ws.subtitle").into_owned()),
-				cx,
-			))
+			.child(header)
+			.child(intro(t!("ws.subtitle"), cx))
 			.when_some(target.filter(|_| no_gmpublish), |this, target| {
-				this.child(
-					div()
-						.text_sm()
-						.text_color(theme.warning)
-						.child(t!("ws.no_gmpublish", name = target.app.name).into_owned()),
-				)
+				this.child(warning(t!("ws.no_gmpublish", name = target.app.name), cx))
 			})
 			.child(
-				h_flex()
-					.gap_2()
-					.child(
-						Button::new("ws-refresh")
-							.icon(Icon::new(IconName::RefreshCw))
-							.label(t!("common.refresh"))
-							.small()
-							.outline()
-							.disabled(busy || no_gmpublish)
-							.on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-					)
+				toolbar()
 					.child(
 						Button::new("ws-new")
 							.icon(Icon::new(IconName::Plus))
 							.label(t!("ws.new_item"))
 							.small()
-							.ghost()
+							.outline()
 							.on_click(cx.listener(|this, _, window, cx| this.new_item(window, cx))),
 					)
 					.when_some(selected, |this, id| {
@@ -332,51 +310,57 @@ impl Render for WorkshopView {
 						)
 					}),
 			)
-			.child(v_flex().flex_1().min_h_0().child(list))
-			.child(field(
-				t!("ws.item_id").into_owned(),
-				Input::new(&self.item_id).small(),
-				cx,
-			))
-			.child(field(
-				t!("ws.content").into_owned(),
-				h_flex()
-					.gap_2()
-					.child(div().flex_1().child(Input::new(&self.content).small()))
-					.child(content_browse),
-				cx,
-			))
-			.child(field(
-				t!("ws.icon").into_owned(),
-				path_row(
-					&self.icon,
-					browse_button("ws-icon-browse").on_click(cx.listener(
-						move |_, _, window, cx| {
-							widgets::pick_file_into(icon.clone(), window, cx);
-						},
-					)),
-				),
-				cx,
-			))
-			.child(field(
-				t!("ws.changes").into_owned(),
-				Input::new(&self.changes).small(),
-				cx,
-			))
+			.child(list)
 			.child(
-				h_flex().child(
-					Button::new("ws-publish")
-						.icon(Icon::from(crate::icons::AppIcon::Workshop))
-						.label(if updating {
-							t!("ws.update_item")
-						} else {
-							t!("ws.publish_new")
-						})
-						.small()
-						.primary()
-						.disabled(busy || no_gmpublish || (!updating && !has_content))
-						.on_click(cx.listener(|this, _, window, cx| this.publish(window, cx))),
-				),
+				bottom_bar(cx)
+					.child(Setting::new(
+						t!("ws.item_id"),
+						Input::new(&self.item_id).small(),
+					))
+					.child(Setting::new(
+						t!("ws.content"),
+						h_flex()
+							.gap_2()
+							.child(
+								div()
+									.flex_1()
+									.min_w_0()
+									.child(Input::new(&self.content).small()),
+							)
+							.child(content_browse),
+					))
+					.child(Setting::new(
+						t!("ws.icon"),
+						path_row(
+							&self.icon,
+							browse_button("ws-icon-browse").on_click(cx.listener(
+								move |_, _, window, cx| {
+									widgets::pick_file_into(icon.clone(), window, cx);
+								},
+							)),
+						),
+					))
+					.child(Setting::new(
+						t!("ws.changes"),
+						Input::new(&self.changes).small(),
+					))
+					.child(
+						h_flex().justify_end().child(
+							Button::new("ws-publish")
+								.icon(Icon::from(AppIcon::Workshop))
+								.label(if updating {
+									t!("ws.update_item")
+								} else {
+									t!("ws.publish_new")
+								})
+								.small()
+								.primary()
+								.disabled(busy || no_gmpublish || (!updating && !has_content))
+								.on_click(
+									cx.listener(|this, _, window, cx| this.publish(window, cx)),
+								),
+						),
+					),
 			)
 	}
 }
