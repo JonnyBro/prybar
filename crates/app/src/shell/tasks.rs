@@ -12,7 +12,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use jonny_rust_ui::badge::{Badge, Tone};
 use jonny_rust_ui::shell::panel;
-use jonny_rust_ui::theme::Mono;
+use jonny_rust_ui::theme::{self, Mono};
 use prybar_core::Command;
 use prybar_core::engine::{TaskId, TaskState};
 use rust_i18n::t;
@@ -273,18 +273,18 @@ fn render_line(
 	ix: usize,
 	line: &LogLine,
 	editor: &str,
-	theme: &gpui_kit::component::Theme,
+	colors: &gpui_kit::component::Theme,
 	cx: &App,
 ) -> AnyElement {
 	let color = match line.severity {
-		Severity::Error => theme.danger,
-		Severity::Warning => theme.warning,
-		Severity::Normal => theme.foreground,
+		Severity::Error => colors.danger,
+		Severity::Warning => colors.warning,
+		Severity::Normal => colors.foreground,
 	};
 	let row = h_flex()
 		.id(("log-line", ix))
 		.w_full()
-		.h(px(LINE_HEIGHT))
+		.h(px(LINE_HEIGHT * theme::scale(cx)))
 		.mono(cx)
 		.text_sm()
 		.text_color(color)
@@ -302,7 +302,7 @@ fn render_line(
 			div()
 				.id(("log-link", ix))
 				.text_color(if line.severity == Severity::Normal {
-					theme.link
+					colors.link
 				} else {
 					color
 				})

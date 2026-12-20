@@ -399,7 +399,7 @@ fn structure(report: &Inspection, cx: &App) -> Div {
 			.text_sm()
 			.child(
 				div()
-					.w(px(160.))
+					.w(rems(10.5))
 					.flex_shrink_0()
 					.text_color(theme.muted_foreground)
 					.child(label),
