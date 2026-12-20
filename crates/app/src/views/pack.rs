@@ -8,6 +8,7 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{ActiveTheme, Disableable, Icon, Sizable, WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::theme::Mono;
 use prybar_core::gma_whitelist;
 use prybar_core::packer::{self, ADDON_TAGS, ADDON_TYPES, AddonInfo, Format};
 use prybar_core::{Command, launcher};
@@ -15,7 +16,6 @@ use rust_i18n::t;
 
 use crate::icons::AppIcon;
 use crate::model::Model;
-use crate::theme::Mono;
 use crate::ui_state::OutputMode;
 use crate::widgets::{self, browse_button, choice, field, hint, page_header, path_row};
 

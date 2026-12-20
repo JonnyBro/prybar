@@ -8,11 +8,11 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Icon, IconName, Sizable, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::theme::Mono;
 use prybar_core::steam::{App as SteamApp, Platform};
 use rust_i18n::t;
 
 use super::columns::{Remembered, SavedWidths};
-use crate::theme::Mono;
 use crate::widgets::file_name;
 
 const NAME: usize = 0;

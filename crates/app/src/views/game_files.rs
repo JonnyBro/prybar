@@ -9,6 +9,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::theme::Mono;
 use prybar_core::Command;
 use prybar_core::engine::{Event, RequestId, TaskId};
 use prybar_core::inspect::ModelSource;
@@ -16,7 +17,6 @@ use prybar_core::vfs::{Found, MountKind};
 use rust_i18n::t;
 
 use crate::model::{EngineEvent, Model};
-use crate::theme::Mono;
 use crate::widgets::{self, empty_state, page_header};
 
 use super::packages_table::{ResultsTable, source_label};

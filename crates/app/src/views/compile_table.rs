@@ -8,12 +8,12 @@ use gpui_kit::component::table::{Column, ColumnSort, TableDelegate, TableState};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::theme::Mono;
 use prybar_core::engine::TaskState;
 use rust_i18n::t;
 
 use super::columns::{Remembered, SavedWidths};
 use crate::model::Model;
-use crate::theme::Mono;
 
 const CHECK: usize = 0;
 const FILE: usize = 1;

@@ -650,15 +650,9 @@ dl.unavailable:
 dl.with_title:
   en: "Title in file name"
   ru: "Название в имени файла"
-set.appearance:
-  en: "Appearance"
-  ru: "Внешний вид"
-set.dark_scheme:
-  en: "Dark scheme:"
-  ru: "Тёмная схема:"
 set.editor:
-  en: "Text editor:"
-  ru: "Текстовый редактор:"
+  en: "Text editor"
+  ru: "Текстовый редактор"
 set.editor_default:
   en: "Desktop default (no line numbers)"
   ru: "Программа по умолчанию (без номера строки)"
@@ -672,26 +666,17 @@ set.editor_presets:
   en: "Presets"
   ru: "Варианты"
 set.environment:
-  en: "Tool environment:"
-  ru: "Окружение утилит:"
+  en: "Tool environment"
+  ru: "Окружение утилит"
 set.environment_hint:
   en: "One NAME=value or -NAME per line. Applies to every tool started from now on; Proton's own variables cannot be overridden."
   ru: "По одной строке NAME=значение или -NAME. Действует на все утилиты, запущенные после изменения; переменные самого Proton переопределить нельзя."
 set.environment_invalid:
   en: "Ignored, not NAME=value or -NAME: %{lines}"
   ru: "Пропущено, это не NAME=значение и не -NAME: %{lines}"
-set.language:
-  en: "Language:"
-  ru: "Язык:"
-set.language_system:
-  en: "System"
-  ru: "Системный"
-set.light_scheme:
-  en: "Light scheme:"
-  ru: "Светлая схема:"
 set.proton:
-  en: "Proton for tools:"
-  ru: "Proton для утилит:"
+  en: "Proton for tools"
+  ru: "Proton для утилит"
 set.proton_hint:
   en: "Runs the Windows tools of every game that uses Proton."
   ru: "Запускает Windows-утилиты всех игр, которые используют Proton."
@@ -701,18 +686,6 @@ set.proton_missing:
 set.proton_own:
   en: "The game's own (recommended)"
   ru: "Proton игры (рекомендуется)"
-set.theme:
-  en: "Theme:"
-  ru: "Тема:"
-set.theme_dark:
-  en: "Dark"
-  ru: "Тёмная"
-set.theme_light:
-  en: "Light"
-  ru: "Светлая"
-set.theme_system:
-  en: "System"
-  ru: "Системная"
 set.tools:
   en: "Tools"
   ru: "Утилиты"
@@ -752,9 +725,6 @@ tasks.state_running:
 tasks.title:
   en: "Tasks"
   ru: "Задачи"
-set.scheme_default:
-  en: "Default"
-  ru: "Стандартная"
 dl.ctrl_enter:
   en: "or Ctrl+Enter in the field"
   ru: "или Ctrl+Enter в поле"
@@ -821,9 +791,6 @@ notify.done:
 notify.failed:
   en: "Failed"
   ru: "Завершилось с ошибкой"
-set.app:
-  en: "Application"
-  ru: "Приложение"
 set.updates:
   en: "Updates"
   ru: "Обновления"

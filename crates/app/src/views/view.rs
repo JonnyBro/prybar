@@ -9,6 +9,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::theme::Mono;
 use prybar_core::engine::{Event, RequestId};
 use prybar_core::inspect::{
 	CompanionState, Inspection, MaterialCheck, MaterialProblem, ModelSource,
@@ -19,7 +20,6 @@ use rust_i18n::t;
 
 use crate::icons::AppIcon;
 use crate::model::{EngineEvent, Model};
-use crate::theme::Mono;
 use crate::widgets::{self, browse_button, empty_state, field, page_header, path_row};
 
 enum Report {

@@ -18,6 +18,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::theme::{self, Mono};
 use prybar_core::app_update::Release;
 use prybar_core::engine::{TaskKind, TaskSnapshot, TaskState};
 use prybar_core::{AppPaths, Command, Engine, Event, Settings};
@@ -25,7 +26,7 @@ use rust_i18n::t;
 
 use crate::icons::AppIcon;
 use crate::model::{EngineEvent, Model, TaskFinished};
-use crate::theme::Mono;
+use crate::ui_state::SavedBounds;
 use crate::views::{
 	compile::CompileView, download::DownloadView, game_files::GameFilesView,
 	game_files::InspectModel, game_files::OpenInPackage, games::GamesView, pack::PackView,
@@ -199,11 +200,7 @@ impl Shell {
 		window.on_window_should_close(cx, {
 			let model = model.downgrade();
 			move |window, cx| {
-				let bounds = crate::ui_state::SavedBounds::from_window(window.window_bounds());
-				let _ = model.update(cx, |model, _| {
-					model.ui.window = Some(bounds);
-					model.save_ui();
-				});
+				let _ = model.update(cx, |model, cx| save_window(model, window, cx));
 				true
 			}
 		});
@@ -240,7 +237,7 @@ impl Shell {
 			cx.observe(&model, |_, _, cx| cx.notify()),
 			cx.observe_window_appearance(window, |this, window, cx| {
 				let settings = this.model.read(cx).settings.clone();
-				crate::theme::apply(&settings, window, cx);
+				crate::apply_theme(&settings, window, cx);
 			}),
 		];
 
@@ -300,7 +297,7 @@ impl Shell {
 		match event {
 			Event::SettingsSaved(settings) => {
 				rust_i18n::set_locale(settings.language.locale());
-				crate::theme::apply(settings, window, cx);
+				crate::apply_theme(settings, window, cx);
 				window.refresh();
 			}
 			Event::SettingsSaveFailed(error) => {
@@ -383,11 +380,8 @@ impl Shell {
 
 	/// The new process must not find this one's socket and hand its start back.
 	fn restart(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-		let bounds = crate::ui_state::SavedBounds::from_window(window.window_bounds());
-		self.model.update(cx, |model, _| {
-			model.ui.window = Some(bounds);
-			model.save_ui();
-		});
+		self.model
+			.update(cx, |model, cx| save_window(model, window, cx));
 		crate::single_instance::release();
 		let started = prybar_core::app_update::current_exe()
 			.and_then(|exe| std::process::Command::new(exe).spawn());
@@ -613,6 +607,12 @@ impl Shell {
 				),
 			)
 	}
+}
+
+fn save_window(model: &mut Model, window: &Window, cx: &App) {
+	model.ui.window = Some(SavedBounds::from_window(window.window_bounds()));
+	model.ui.scale = theme::scale(cx);
+	model.save_ui();
 }
 
 fn has_qc(dir: &std::path::Path) -> bool {

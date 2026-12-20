@@ -8,12 +8,12 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::table::{Column, ColumnSort, TableDelegate, TableState};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jonny_rust_ui::theme::Mono;
 use prybar_core::publisher::WorkshopItem;
 use prybar_core::workshop::ItemDetails;
 use rust_i18n::t;
 
 use super::columns::{Remembered, SavedWidths};
-use crate::theme::Mono;
 use crate::widgets::{format_date, format_size, missing_last};
 
 pub const ROW_HEIGHT: f32 = 36.;
