@@ -25,6 +25,8 @@ const BRAND: Brand = Brand {
 	accent: Accent::ORANGE,
 };
 
+const MIN_SIZE: Size<Pixels> = size(px(800.), px(500.));
+
 fn main() -> ExitCode {
 	let args = cli::Cli::parse();
 	if let Some(command) = args.command {
@@ -72,9 +74,9 @@ fn run_window(files: Vec<PathBuf>) {
 
 			let options = WindowOptions {
 				window_bounds: Some(ui.window.map(|b| b.to_window()).unwrap_or_else(|| {
-					WindowBounds::Windowed(Bounds::centered(None, size(px(1100.), px(720.)), cx))
+					WindowBounds::Windowed(Bounds::centered(None, first_size(cx), cx))
 				})),
-				window_min_size: Some(size(px(800.), px(500.))),
+				window_min_size: Some(MIN_SIZE),
 				titlebar: Some(TitlebarOptions {
 					title: Some("Prybar".into()),
 					..Default::default()
@@ -100,6 +102,18 @@ fn run_window(files: Vec<PathBuf>) {
 			.detach();
 			cx.activate(true);
 		});
+}
+
+fn first_size(cx: &App) -> Size<Pixels> {
+	let wanted = size(px(1360.), px(860.));
+	let Some(display) = cx.primary_display() else {
+		return wanted;
+	};
+	let screen = display.bounds().size;
+	size(
+		wanted.width.min(screen.width * 0.9).max(MIN_SIZE.width),
+		wanted.height.min(screen.height * 0.9).max(MIN_SIZE.height),
+	)
 }
 
 fn apply_theme(settings: &Settings, window: &mut Window, cx: &mut App) {
